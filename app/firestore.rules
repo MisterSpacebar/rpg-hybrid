@@ -724,6 +724,51 @@ service cloud.firestore {
         allow delete: if (isOwner(uid) && memberOfCampaign()) || gmOfCampaign();
       }
 
+      // The shared strategic map records GM-adjudicated outcomes. It cannot
+      // be changed by players, including through another client's direct API.
+      match /board/{boardId} {
+        function validBoard() {
+          let b = request.resource.data;
+          let s = b.state;
+          let c = get(/databases/$(database)/documents/campaigns/$(campaignId)).data;
+          return boardId == 'state' && c.status != 'completed'
+            && b.keys().hasOnly(['revision', 'state', 'updatedAt'])
+            && b.revision is int && b.revision >= 1 && b.updatedAt == request.time
+            && s is map && s.keys().hasAll(['version', 'format', 'tiles',
+              'affiliate', 'opposition', 'hexes', 'edges', 'seaRoutes', 'forces',
+              'partyHex', 'companyHex', 'taskHex'])
+            && s.keys().hasOnly(['version', 'format', 'tiles',
+              'affiliate', 'opposition', 'hexes', 'edges', 'seaRoutes', 'forces',
+              'partyHex', 'companyHex', 'taskHex'])
+            && s.version == 1 && s.format == c.format
+            && s.tiles is list
+            && ((c.format == 'local' && s.tiles.size() == 5)
+              || (c.format == 'standard' && s.tiles.size() == 7)
+              || (c.format == 'long' && s.tiles.size() == 9)
+              || (c.format == 'grand' && s.tiles.size() == 11))
+            && s.hexes is map && s.hexes.size() == s.tiles.size() * 3
+            && s.affiliate in ['Unbound', 'Conclave', 'Wayfarers', 'Legions', 'Concord']
+            && s.opposition in ['Unbound', 'Conclave', 'Wayfarers', 'Legions', 'Concord']
+            && s.affiliate != s.opposition
+            && s.edges is map && s.edges.size() <= 99
+            && s.seaRoutes is list && s.seaRoutes.size() <= 528
+            && s.forces is map && s.forces.size() >= 2 && s.forces.size() <= 4
+            && s.partyHex in s.hexes
+            && (s.companyHex == null || (c.act >= 2 && s.companyHex in s.hexes))
+            && (s.taskHex == null || s.taskHex in s.hexes);
+        }
+        allow get: if memberOfCampaign() && boardId == 'state';
+        allow list: if gmOfCampaign();
+        allow create: if gmOfCampaign() && validBoard() && request.resource.data.revision == 1;
+        allow update: if gmOfCampaign() && validBoard()
+          && request.resource.data.revision == resource.data.revision + 1
+          && request.resource.data.state.tiles == resource.data.state.tiles
+          && request.resource.data.state.affiliate == resource.data.state.affiliate
+          && request.resource.data.state.opposition == resource.data.state.opposition
+          && request.resource.data.state.hexes.keys().hasAll(resource.data.state.hexes.keys());
+        allow delete: if gmOfCampaign();
+      }
+
       // GM-approved snapshots cannot be edited by PCs.
       match /approvedHeroes/{uid} {
         allow get, list: if memberOfCampaign();

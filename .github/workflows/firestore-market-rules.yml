@@ -1,16 +1,20 @@
-name: Validate Firestore Market Rules
+name: Validate Firestore Campaign Rules
 
 on:
   push:
     paths:
       - 'app/firestore.rules'
       - 'app/scripts/firestore-market-rules.mjs'
+      - 'app/scripts/firestore-board-rules.mjs'
+      - 'app/src/campaign/**/board*'
       - 'app/src/campaign/**/market*'
       - '.github/workflows/firestore-market-rules.yml'
   pull_request:
     paths:
       - 'app/firestore.rules'
       - 'app/scripts/firestore-market-rules.mjs'
+      - 'app/scripts/firestore-board-rules.mjs'
+      - 'app/src/campaign/**/board*'
       - 'app/src/campaign/**/market*'
       - '.github/workflows/firestore-market-rules.yml'
 
@@ -34,7 +38,8 @@ jobs:
         run: |
           npm ci
           npm install --no-save --legacy-peer-deps @firebase/rules-unit-testing
-          npm install --global firebase-tools
-      - name: Check market transactions against actual Firestore rules
+          # Pin the emulator CLI to a Node 20 / Java 21-compatible release.
+          npm install --global firebase-tools@14.27.0
+      - name: Check market transactions and strategic board against actual Firestore rules
         working-directory: app
-        run: firebase emulators:exec --project demo-rpg-market --only firestore "node scripts/firestore-market-rules.mjs"
+        run: firebase emulators:exec --project demo-rpg-market --only firestore "node scripts/firestore-market-rules.mjs && node scripts/firestore-board-rules.mjs"

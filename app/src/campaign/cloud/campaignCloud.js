@@ -218,7 +218,7 @@ export async function removePlayer(campaign, uid) {
 }
 
 export async function deleteCampaign(id) {
-  for (const name of ['heroes', 'approvedHeroes', 'detachments', 'entitlements', 'inventory', 'joinRequests']) {
+  for (const name of ['heroes', 'approvedHeroes', 'detachments', 'entitlements', 'inventory', 'joinRequests', 'board']) {
     const snap = await getDocs(collection(db, 'campaigns', id, name))
     await removeDocs(snap.docs.map((d) => d.ref))
   }

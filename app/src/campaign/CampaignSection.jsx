@@ -9,6 +9,7 @@ import TalentPyramid from '../components/character/TalentPyramid.jsx'
 import { allEntries } from '../character/talents.js'
 import GearTab from '../components/character/GearTab.jsx'
 import CampaignArmy from './components/CampaignArmy.jsx'
+import CampaignBoard from './components/CampaignBoard.jsx'
 import CompanyEconomy from './components/CompanyEconomy.jsx'
 import Toast from './components/Toast.jsx'
 import { SignInButton } from '../components/shared/UserMenu.jsx'
@@ -259,13 +260,14 @@ function Workspace({ id, user }) {
     {connection.fromCache && <p className="bad small" role="status">Showing locally cached campaign data. Updates from other players may be delayed until Firestore reconnects.</p>}
     {!connection.fromCache && connection.hasPendingWrites && <p className="muted small" role="status">Synchronizing campaign changes…</p>}
     <nav className="subtabs">
-      {['overview', ...(!isGm ? ['character'] : []), 'company', 'army', ...(isGm ? ['gm'] : [])].map((t) => <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{t === 'gm' ? 'GM Controls' : t === 'character' ? 'My Character' : t === 'army' ? (isGm ? 'Company Arsenal' : 'Deployment') : t === 'company' ? 'Company & Projects' : 'Overview'}</button>)}
+      {['overview', 'board', ...(!isGm ? ['character'] : []), 'company', 'army', ...(isGm ? ['gm'] : [])].map((t) => <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{t === 'board' ? 'Strategic Board' : t === 'gm' ? 'GM Controls' : t === 'character' ? 'My Character' : t === 'army' ? (isGm ? 'Company Arsenal' : 'Deployment') : t === 'company' ? 'Company & Projects' : 'Overview'}</button>)}
     </nav>
     {tab === 'overview' && <div className="panel-grid">
       <section className="panel"><h2>Campaign progress</h2><p>Shared earned XP: <strong>{campaign.xpTotal}</strong></p><p>Active players: {campaign.memberUids.length - 1}</p><p className="muted small">Each completed turn grants 5 XP; additional exploration, Act and pivotal objective awards follow the campaign rules.</p></section>
       <section className="panel"><h2>Party roster</h2><ul className="plain-list">{heroes.map((h) => <li key={h.id}><strong>{h.sheet.name}</strong> · {h.sheet.classId} <span className="muted small">({h.id === user.uid ? 'You' : h.id.slice(0, 7)})</span></li>)}</ul>{!heroes.length && <p className="muted">Players can create their campaign characters in My Character.</p>}</section>
-      <section className="panel"><h2>Company resources</h2><p>{inventory.filter((x) => x.kind === 'unit').length} owned formations · {inventory.filter((x) => x.kind === 'equipment').length} equipment items</p><p className="muted small"><strong>{campaign.goldBalance ?? 0} Company Gold</strong> · Gold purchases, crafting proposals and recruitment are managed under Company & Projects. Political Stakes and the strategic map remain future milestones.</p></section>
+      <section className="panel"><h2>Company resources</h2><p>{inventory.filter((x) => x.kind === 'unit').length} owned formations · {inventory.filter((x) => x.kind === 'equipment').length} equipment items</p><p className="muted small"><strong>{campaign.goldBalance ?? 0} Company Gold</strong> · Gold purchases, crafting proposals and recruitment are managed under Company & Projects. The Strategic Board records territorial and exploration state; political Stakes remain a future milestone.</p></section>
     </div>}
+    {tab === 'board' && <CampaignBoard campaign={campaign} user={user} isGm={isGm} />}
     {tab === 'character' && <div>
       <div className="save-bar">
         <div className="save-id"><strong>{sheet.name}</strong>
