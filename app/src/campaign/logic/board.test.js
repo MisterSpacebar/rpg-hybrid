@@ -1,3 +1,4 @@
+import { landRoutes, mapLabel, moveAction, travelMarkers } from './boardGuide.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
@@ -152,4 +153,69 @@ test('all atlas tiles can be used; recommended frontier may be substituted witho
   assert.equal(b.hexes['C2-A'].site,"Founder's Legacy")
   assert.equal(b.partyHex,'N5-B')
   assert.equal(Object.keys(b.edges).length,3)
+})
+
+test('map aliases fit one line and keep the original atlas addresses and names', () => {
+  const all = hexGeometry(makeBoard('grand').tiles)
+  assert.equal(new Set(all.map(mapLabel)).size,33)
+  assert(all.every(h=>mapLabel(h).length <= 13 && !mapLabel(h).includes('\n')))
+  const h = all.find(h=>h.id==='C4-H')
+  assert.equal(mapLabel(h),'Legion HQ')
+  assert.equal(h.location,'Legion Headquarters')
+})
+
+test('travel options respect role, Company founding and an unplaced Company Force', () => {
+  const board = makeBoard('standard',{act:2})
+  assert.deepEqual(travelMarkers(board,1,false).map(m=>m.id),['party'])
+  assert.deepEqual(travelMarkers(board,2,false).map(m=>m.id),['party','company'])
+  assert.equal(travelMarkers({...board,companyHex:null},2,false).length,1)
+  const markers = travelMarkers(board,2,true)
+  assert.deepEqual(markers.slice(2).map(m=>m.id), Object.keys(board.forces))
+  for (const m of markers) {
+    const result = applyBoardAction(board,moveAction(m.id,'N1-H'),2)
+    assert.equal(travelMarkers(result,2,true).find(x=>x.id===m.id).origin,'N1-H')
+    assert.deepEqual(result.hexes,board.hexes)
+  }
+})
+
+test('range is a read-only shortest land preview with at most one Road bonus', () => {
+  const board = makeBoard('standard',{act:2})
+  const original = structuredClone(board)
+  const [party,company,npc] = travelMarkers(board,2,true)
+  const routes = landRoutes(board,party)
+  assert.equal(routes[party.origin], undefined)
+  assert.equal(routes['C1-A'].distance,1)
+  assert.equal(routes['N1-A'].distance,3)
+  assert.equal(routes['N1-A'].needsRoad,true)
+  assert.deepEqual(routes,landRoutes(board,company))
+  assert.deepEqual(board,original)
+  const bare = {...board,edges:{}}
+  assert.equal(landRoutes(bare,party)['N1-A'],undefined)
+  assert.equal(Math.max(...Object.values(landRoutes(bare,npc)).map(r=>r.distance)),1)
+  const allRoads = {}
+  for (const [id,neighbors] of Object.entries(adjacency(board.tiles))) {
+    for (const next of neighbors.filter(Boolean)) allRoads[edgeKey(id,next)]={road:true}
+  }
+  for (const m of [party,company,npc]) {
+    const reach = landRoutes({...board,edges:allRoads},m)
+    assert.equal(Math.max(...Object.values(reach).map(r=>r.distance)),m.range+1)
+    assert(Object.values(reach).every(r=>new Set(r.path).size===r.path.length))
+  }
+})
+
+test('River and sea shortcuts are excluded, Bridge restores access without increasing range', () => {
+  const board = makeBoard()
+  const [party] = travelMarkers(board,1,false)
+  const dest = 'C1-A'
+  const key = edgeKey(party.origin,dest)
+  const blocked = {...board, edges:{[key]:{river:true,road:true}}, seaRoutes:[key]}
+  assert.equal(landRoutes(blocked,party)[dest].distance,2)
+  const bridged = {...board,edges:{[key]:{river:true,bridge:true}}}
+  assert.equal(landRoutes(bridged,party)[dest].distance,1)
+  assert.equal(Math.max(...Object.values(landRoutes(bridged,party)).map(r=>r.distance)),2)
+  const isolated = {...board,edges:{},seaRoutes:[edgeKey(party.origin,'N3-B')]}
+  for (const next of adjacency(board.tiles)[party.origin].filter(Boolean)) {
+    isolated.edges[edgeKey(party.origin,next)]={river:true}
+  }
+  assert.deepEqual(landRoutes(isolated,party),{})
 })
