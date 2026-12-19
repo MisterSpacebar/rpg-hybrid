@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   adjacency, BOARD_FORMATS, CAPITALS, controllerNames, createBoard, defaultLayout, edgeKey,
   factionNames, hexGeometry, IMPROVEMENTS, provinceController, provinceCount,
@@ -6,6 +6,8 @@ import {
 } from '../logic/board.js'
 import { initializeBoard, updateBoard, watchBoard } from '../cloud/boardCloud.js'
 import StrategicMap, { controlColor, markersAt, RESOURCE_ICON } from './StrategicMap.jsx'
+import { landRoutes, travelMarkers } from '../logic/boardGuide.js'
+import { TurnGuide, HexGuide } from './BoardGuide.jsx'
 import Toast from './Toast.jsx'
 import './campaignBoard.css'
 
@@ -58,6 +60,7 @@ export function Setup({ campaign, disabled, onInitialize }) {
     </section>
     <section className="panel board-inspector">
       <h2>Campaign setup</h2>
+      <p className="small">Choose the participating powers and confirm the capital and frontier tiles. Then set the Party’s sponsor, opponent and starting locations. Check that every capital can reach the frontier before publishing.</p>
       <p className="muted small">Grand Factions are campaign powers, distinct from the army-list Patron faction.</p>
       {['capital','developed','wild'].map(type => <fieldset className="board-fieldset" key={type}>
         <legend>{type === 'capital' ? 'Capital tiles' : type === 'developed' ? 'Developed frontier' : 'Wild frontier'}</legend>
@@ -80,17 +83,29 @@ export function Setup({ campaign, disabled, onInitialize }) {
 }
 
 function BoardLegend({ board }) {
-  return <div className="board-legend small">
-    {factionNames(board.tiles).map(f => <span key={f}><i style={{ background: controlColor(f) }}/>{f} · {factionRole(board,f)}</span>)}
-    <span><i style={{ background: controlColor('Local Authority') }}/>Local Authority</span>
-    <span><i style={{ background: controlColor('Unclaimed') }}/>Unclaimed</span>
-    <span>◆ Province majority</span><span>{RESOURCE_ICON.Stone} ST Stone · {RESOURCE_ICON.Supply} SU Supply · {RESOURCE_ICON.Influence} IN Influence</span>
-    <span>✦ Site · ✓ Resolved · ▣ Improvement · ⚑ Task · I Influence markers</span>
-    <span><i className="road-key"/>Road</span><span><i className="river-key"/>River/coast</span>
-  </div>
+  return <>
+    <div className="board-legend small">
+      <span><i className="party-key"/>PC Party</span><span><i className="selection-key"/>Selection</span>
+      {Object.entries(RESOURCE_ICON).map(([name,icon])=><span key={name}>{icon} {name}</span>)}
+      <span>✦ Open Site</span><span>✓ Resolved</span>
+    </div>
+    <details className="board-reference"><summary>Factions, Forces and map symbols</summary>
+      <div className="board-legend small">
+        {factionNames(board.tiles).map(f => <span key={f}><i style={{ background: controlColor(f) }}/>{f} · {factionRole(board,f)}</span>)}
+        <span><i style={{ background: controlColor('Local Authority') }}/>Local Authority</span>
+        <span><i style={{ background: controlColor('Unclaimed') }}/>Unclaimed</span>
+      </div>
+      <p>Hex fill shows political control. Two controlled hexes give a Province majority, shown by a faction-colored ◆ on the primary hex.</p>
+      <p>Colored shields locate NPC Forces. The white shield marks the Company Force. Select any hex for the full names and details.</p>
+      <div className="board-legend small">
+        <span>▣ Improvement</span><span>⚑ Active Task</span><span>● Political Influence</span>
+        <span><i className="road-key"/>Road</span><span><i className="river-key"/>River or coast</span><span><i className="bridge-key"/>Bridge</span>
+      </div>
+    </details>
+  </>
 }
 
-export function Inspector({ board, selected, campaign, editable, locked = false, onAction, onSelect }) {
+export function Inspector({ board, selected, campaign, editable, locked = false, onAction, onSelect, children }) {
   const geometry = hexGeometry(board.tiles)
   const h = geometry.find(h=>h.id===selected)
   const r = board.hexes[selected], neighbors = adjacency(board.tiles)[selected]
@@ -104,6 +119,7 @@ export function Inspector({ board, selected, campaign, editable, locked = false,
   const placements = markersAt(board,selected)
   return <section className="panel board-inspector">
     <div className="board-inspector-head"><span className="tag">{selected}</span><h2>{h.location}</h2><span className="muted small">{TILE_ATLAS[h.tileId].name}</span></div>
+    {children}
     <dl className="board-details">
       <dt>Political control</dt><dd style={{color:controlColor(r.controller)}}>{r.controller}</dd>
       <dt>Province</dt><dd>{province ?? 'No Grand Faction majority'}</dd>
@@ -113,20 +129,27 @@ export function Inspector({ board, selected, campaign, editable, locked = false,
       <dt>Improvement</dt><dd>{r.improvement ?? 'None'}</dd>
       <dt>Strategic markers</dt><dd>{placements.join(', ') || 'None'}{board.taskHex === selected ? ' · Active Task' : ''}</dd>
     </dl>
-    {editable && <fieldset className="board-fieldset" disabled={locked}>
-      <legend>Record adjudicated outcomes</legend>
+    {editable && <details className="board-reference">
+      <summary>GM controls · Outcomes and markers</summary>
+      <fieldset className="board-fieldset" disabled={locked}>
+      <legend>GM controls</legend>
+      <p>Changes save immediately. Record XP and Gold separately in GM Controls and Company &amp; Projects.</p>
       <label className="field">Political control<select value={r.controller} onChange={e=>act('control',{value:e.target.value})}>{controllers.map(c=><option key={c}>{c}</option>)}</select></label>
       <p className="small muted">Influence markers (maximum two per faction, across the map)</p>
       <div className="board-influence">{factionNames(board.tiles).map(f=><label className="choice small" key={f}><input type="checkbox" checked={r.influence.includes(f)} onChange={()=>act('influence',{faction:f})}/>{f}</label>)}</div>
       {r.site && !r.resolved && <button onClick={()=>window.confirm(`Mark "${r.site}" resolved? This does not award XP or Discovery rewards.`) && act('resolveSite')}>Mark Site resolved</button>}
       <label className="field">Principal Improvement<select value={r.improvement ?? ''} onChange={e=>act('improvement',{value:e.target.value||null})}><option value="">None</option>{IMPROVEMENTS.map(i=><option key={i} disabled={i==='Port'&&!r.coast.length}>{i}</option>)}</select></label>
+      <p>Use manual placement for setup, corrections or special travel. This bypasses the travel preview.</p>
       <label className="field">Place or move strategic marker<select value={move} onChange={e=>setMove(e.target.value)}>
         <option value="party">PC Party</option>{campaign.act>=2&&<option value="company">Company Force</option>}{Object.keys(board.forces).map(f=><option key={f} value={f}>{f} Force</option>)}
       </select></label>
       <div className="board-toolbar"><button onClick={()=>act(move==='party'||move==='company'?move:'force',{faction:move})}>Place here</button><button onClick={()=>act('task')}>{board.taskHex===selected?'Clear Task marker':'Set Task here'}</button></div>
-    </fieldset>}
-    <fieldset className="board-fieldset" disabled={editable && locked}>
+    </fieldset></details>}
+    <details className="board-reference">
+      <summary>Neighbors, crossings and sea routes</summary>
+      <fieldset className="board-fieldset" disabled={editable && locked}>
       <legend>Edges and geography</legend>
+      {editable && <p>Mark a river before adding a Bridge. Mark two coastal hexes to connect a sea route.</p>}
       {neighbors.map((id,i) => {
         const edge = id && board.edges[edgeKey(selected,id)]
         return <div className="board-edge" key={i}>
@@ -140,7 +163,7 @@ export function Inspector({ board, selected, campaign, editable, locked = false,
       <h3>Sea routes</h3>
       {routes.length ? routes.map(id=><div className="board-toolbar small" key={id}><button className="board-link" onClick={()=>onSelect(id)}>{hexLabel(id)}</button>{editable&&<button onClick={()=>act('seaRoute',{other:id})}>Remove</button>}</div>) : <p className="muted small">None recorded</p>}
       {editable&&r.coast.length>0&&<div className="board-toolbar"><select aria-label="Connect sea route" value={sea} onChange={e=>setSea(e.target.value)}><option value="">Connect to…</option>{seaChoices.filter(g=>!routes.includes(g.id)).map(g=><option key={g.id} value={g.id}>{g.id} · {g.location}</option>)}</select><button disabled={!sea||routes.includes(sea)} onClick={()=>{act('seaRoute',{other:sea});setSea('')}}>Add</button></div>}
-    </fieldset>
+    </fieldset></details>
   </section>
 }
 
@@ -150,15 +173,12 @@ export default function CampaignBoard({ campaign, user, isGm }) {
   const [cached, setCached] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [selected, setSelected] = useState('')
   useEffect(() => watchBoard(campaign.id, (data,meta) => {
     setSnapshot(data); setReady(true); setCached(meta.fromCache || meta.hasPendingWrites)
   }, e => { setError(e.message); setReady(false) }), [campaign.id])
   const board = snapshot?.state
-  const validSelection = board?.hexes[selected] ? selected : board?.partyHex
   const editable = isGm && campaign.status !== 'completed'
   const locked = cached || busy
-  const provinceStats = useMemo(() => board?.version === 1 ? factionNames(board.tiles).map(f => ({ name:f, count:provinceCount(board,f) })) : [], [board])
   const run = async fn => {
     setBusy(true); setError('')
     try { await fn() } catch (e) { setError(e.message) } finally { setBusy(false) }
@@ -167,25 +187,79 @@ export default function CampaignBoard({ campaign, user, isGm }) {
     <Toast message={error} kind="bad" />
     {!ready ? <p role="status">{error || 'Loading strategic board…'}</p> : !board ? cached ? <p role="status">Waiting for the server to confirm board setup.</p>
       : isGm && campaign.status !== 'completed' ? <Setup campaign={campaign} disabled={!editable || locked} onInitialize={setup=>run(()=>initializeBoard(campaign.id,user.uid,setup))}/>
-      : <section className="panel"><h2>No strategic board yet</h2><p>The GM creates and publishes the map.</p></section>
+      : <section className="panel"><h2>No strategic board yet</h2><p>{campaign.status === 'completed' ? 'This campaign ended without a published map.' : 'The GM publishes the map after setup. While you wait, prepare your Hero in My Character.'}</p></section>
       : board.version !== 1 ? <p className="bad">This board requires a newer app version.</p>
       : <>
         {cached&&<p role="status" className="small bad">Showing cached or synchronizing board data. Editing is disabled until connected.</p>}
         {busy&&<p role="status" className="small muted">Saving board change…</p>}
-        <div className="board-summary">
-          {provinceStats.map(f=><span className="board-stat" key={f.name}><i style={{background:controlColor(f.name)}}/><strong>{f.count}</strong> {f.name} {f.count===1?'province':'provinces'}</span>)}
-          <span className="board-stat"><strong>{Object.values(board.hexes).filter(h=>h.site&&!h.resolved).length}</strong> unresolved Sites</span>
-        </div>
-        <div className="board-layout"><section className="panel board-main">
-          <h2>Strategic map</h2>
-          <StrategicMap board={board} selected={validSelection} onSelect={setSelected}/>
-          <BoardLegend board={board}/>
-          <div className="board-marker-list small"><strong>Strategic positions</strong>
-            {[['PC Party',board.partyHex],['Company Force',board.companyHex],...Object.entries(board.forces).map(([f,h])=>[`${f} Force`,h]),['Active Task',board.taskHex]].map(([label,loc])=><div key={label}>{label}: {loc?<button className="board-link" onClick={()=>setSelected(loc)}>{hexLabel(loc)}</button>:label==='Company Force'&&campaign.act===1?'Unlocks in Act II':'Not placed'}</div>)}
-            {editable&&campaign.act>=2&&!board.companyHex&&<button disabled={locked} onClick={()=>run(()=>updateBoard(campaign.id,user.uid,snapshot.revision,{type:'company',hex:board.partyHex}))}>Place Company Force with Party</button>}
-          </div>
-          <p className="small muted">{isGm?'Record results of legal missions and operations here. Board edits do not spend Gold, award XP, adjudicate movement, or resolve political Stakes.':'The GM records campaign outcomes. Select a hex or marker to inspect its status.'}</p>
-        </section><Inspector key={validSelection} board={board} selected={validSelection} campaign={campaign} editable={editable} locked={locked} onSelect={setSelected} onAction={action=>run(()=>updateBoard(campaign.id,user.uid,snapshot.revision,action))}/></div>
+        <PublishedBoard board={board} campaign={campaign} isGm={isGm} locked={locked}
+          onAction={action=>run(()=>updateBoard(campaign.id,user.uid,snapshot.revision,action))}/>
       </>}
+  </div>
+}
+
+export function PublishedBoard({ board, campaign, isGm, locked, onAction }) {
+  const [selected, setSelected] = useState('')
+  const [preview, setPreview] = useState(false)
+  const inspector = useRef(null)
+  const map = useRef(null)
+  const [markerId, setMarkerId] = useState('party')
+  const active = campaign.status !== 'completed'
+  const editable = active && isGm
+  const markers = travelMarkers(board,campaign.act,isGm)
+  const marker = (active && preview && markers.find(m=>m.id===markerId)) || markers[0]
+  const routes = landRoutes(board,marker)
+  const current = board.hexes[selected] ? selected : board.partyHex
+  const range = active && preview
+  const positions = [
+    ['PC Party',board.partyHex], ['Company Force',board.companyHex],
+    ...Object.entries(board.forces).map(([f,h])=>[f+' Force',h]), ['Active Task',board.taskHex],
+  ]
+  return <div className="board-layout">
+    <section className="panel board-main" ref={map} tabIndex={-1}>
+      <div className="board-title"><h2>Strategic map</h2>
+        <span className="small">Party · {hexLabel(board.partyHex)}</span>
+      </div>
+      <p className="board-hint small">{active ? (isGm
+        ? 'Select a hex to inspect it. Preview travel or open GM controls to record the outcome.'
+        : 'Select a hex to inspect it. Preview a route to discuss with your group. The GM saves changes.')
+        : 'Select a hex to inspect the final map.'}</p>
+      {range && <div className="board-travel small">
+        <label>Preview from <select value={marker.id} onChange={e=>{
+          const next = markers.find(m=>m.id===e.target.value)
+          setMarkerId(next.id)
+          setSelected(next.origin)
+        }}>{markers.map(m=><option key={m.id} value={m.id}>{m.label} · {m.origin}</option>)}</select></label>
+        <p>{marker.range===1 ? 'Warfare allows 1 step.' : marker.id==='company' ? 'Mobilize allows 2 steps.' : 'Party travel allows 2 steps during an appropriate operation.'} Numbers show distance by land. Gold circles require a qualifying Road for one extra step. The GM checks passage, terrain and occupation.</p>
+      </div>}
+      <StrategicMap board={board} selected={current} onSelect={setSelected} onFindParty={()=>setMarkerId('party')}
+        routes={range ? routes : null} origin={range ? marker.origin : null}>
+        {active && <button aria-pressed={range} onClick={()=>{
+          if (range) setMarkerId('party')
+          setPreview(v=>!v)
+        }}>Travel range</button>}
+      </StrategicMap>
+      <button className="board-jump small" onClick={()=>inspector.current.focus()}>Inspect {hexLabel(current)} ↓</button>
+      <BoardLegend board={board}/>
+      <details className="board-reference"><summary>Strategic positions and Provinces · {Object.values(board.hexes).filter(h=>h.site&&!h.resolved).length} open Sites</summary>
+        <div className="board-marker-list small">
+          {positions.map(([label,loc])=><div key={label}>{label} · {loc ? <button className="board-link" onClick={()=>setSelected(loc)}>{hexLabel(loc)}</button>
+            : label==='Company Force' && campaign.act===1 ? 'Unlocks in Act II' : 'Not placed'}</div>)}
+        </div>
+        <div className="board-summary">{factionNames(board.tiles).map(f=><span className="board-stat" key={f}>
+          <i style={{background:controlColor(f)}}/>{f} · {provinceCount(board,f)}</span>)}</div>
+      </details>
+    </section>
+    <div className="board-sidebar" ref={inspector} tabIndex={-1}>
+      <button className="board-jump small" onClick={()=>map.current.focus()}>↑ Back to map</button>
+      <section className="panel board-guide"><TurnGuide campaign={campaign} isGm={isGm}/></section>
+      <Inspector board={board} selected={current} key={current} campaign={campaign}
+        editable={editable} locked={locked} onSelect={setSelected} onAction={onAction}>
+        {editable && campaign.act>=2 && !board.companyHex && <button disabled={locked}
+          onClick={()=>onAction({type:'company',hex:board.partyHex})}>Place Company Force with Party</button>}
+        <HexGuide {...{board, campaign, isGm, locked, onAction}} selected={current}
+          marker={marker} routes={routes} preview={range}/>
+      </Inspector>
+    </div>
   </div>
 }

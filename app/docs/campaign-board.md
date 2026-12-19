@@ -48,3 +48,13 @@ Deploy the updated Firestore rules and Hosting build together. An older rules de
 2. Grand Faction Maneuvers, political Agendas and Stakes: target a real hex, snapshot Local Influence at declaration, record hidden/revealed commitments, neutral opportunities, exactly one Act marker, reward and Council Influence transition. Distinguish political victory from physical map consequences.
 3. Operation resolution and ledgers: explicit movement paths (roads, Bridges, Port routes, passage rights), resource-access and construction transactions, Site/Discovery and XP receipts, provincial dividends once per Act, mission outcome and recovery. Do not duplicate the current economics or progression systems.
 4. Opposition persistent forces/assets, alliances, operation log and final Act resolution. Only then consider optional tactical encounter tools; an automated tactical battle simulator is not required for a playable tabletop campaign.
+
+## Reading the map and planning travel
+
+**Find Party** centers the mint inset border and pin. The gold outline follows the selected hex independently. A white shield represents the Company and colored shields identify NPC Forces. Map labels are short aliases. The inspector, accessible names and tooltips preserve full atlas locations and permanent IDs. Toggle Resources to hide printed symbols. The expanded map key distinguishes printed Influence from Political Influence markers.
+
+Open the role-specific turn guide for the current season, the council sequence and the seven Orders. Order availability is still tracked at the table. Selecting a hex shows context for Sites, political access and development. Use the inspector’s expandable sections for GM edits and geography.
+
+**Travel range** previews one shortest ordinary land route to each numbered destination. Players can inspect Party and placed Company routes. The GM can also plan NPC Warfare and confirm moves. Gold circles indicate that the route needs a qualifying Road. Paths use actual shared edges and never count more than one extra step. Unbridged rivers, sea routes and exceptional passage are excluded from automatic routing. Check rights, occupation, available Orders and special effects at the table. Confirming movement updates only the selected marker’s destination. The board does not save the path or spend movement. The GM can still use manual placement for special routes and corrections.
+
+The preview is local to each viewer. It uses the existing board document and permissions, with no migration or Firestore rules changes.
