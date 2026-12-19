@@ -14,6 +14,7 @@ const vertices = (x, y) => Array.from({ length: 6 }, (_, i) => {
 })
 const point = p => p.join(',')
 const shortResource = { Stone: 'ST', Supply: 'SU', Influence: 'IN' }
+export const RESOURCE_ICON = { Stone: '▲', Supply: '✚', Influence: '♛' }
 function wrapName(name) {
   const result = ['']
   for (const word of name.split(' ')) {
@@ -75,7 +76,7 @@ export default function StrategicMap({ board, selected, onSelect }) {
           <polygon points={vertices(x,y).map(point).join(' ')} fill="transparent" stroke={selected === h.id ? '#f2c674' : 'transparent'} strokeWidth="4" />
           <text x={x} y={y-37} className="hex-code" fill={controlColor(r.controller)}>{h.id}{h.id.endsWith('-H') && province ? ' ◆' : ''}</text>
           <text x={x} y={y-17} className="hex-name">{name.map((line,i) => <tspan key={i} x={x} dy={i ? 12 : 0}>{line}</tspan>)}</text>
-          <text x={x} y={y+15} className="hex-resources">{h.resources.map(s=>shortResource[s]??s).join(' · ') || '—'}</text>
+          <text x={x} y={y+15} className="hex-resources">{h.resources.map(s=>`${RESOURCE_ICON[s]??''} ${shortResource[s]??s}`).join(' · ') || '—'}</text>
           <text x={x} y={y+31} className="hex-flags">{[r.site ? (r.resolved ? '✓ Site' : '✦ Site') : '', r.improvement ? '▣' : '', board.taskHex === h.id ? '⚑' : '', r.influence.length ? `I${r.influence.length}` : ''].filter(Boolean).join('  ')}</text>
           {marker.length > 0 && <g>
             <rect x={x-29} y={y+35} width={58} height={12} rx="5" fill="#10161b" stroke="#ad9a72" />

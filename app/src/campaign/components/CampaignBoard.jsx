@@ -5,7 +5,7 @@ import {
   RECOMMENDED_FRONTIER, rotateTile, swapTiles, TILE_ATLAS,
 } from '../logic/board.js'
 import { initializeBoard, updateBoard, watchBoard } from '../cloud/boardCloud.js'
-import StrategicMap, { controlColor, markersAt } from './StrategicMap.jsx'
+import StrategicMap, { controlColor, markersAt, RESOURCE_ICON } from './StrategicMap.jsx'
 import Toast from './Toast.jsx'
 import './campaignBoard.css'
 
@@ -84,7 +84,7 @@ function BoardLegend({ board }) {
     {factionNames(board.tiles).map(f => <span key={f}><i style={{ background: controlColor(f) }}/>{f} · {factionRole(board,f)}</span>)}
     <span><i style={{ background: controlColor('Local Authority') }}/>Local Authority</span>
     <span><i style={{ background: controlColor('Unclaimed') }}/>Unclaimed</span>
-    <span>◆ Province majority</span><span>ST Stone · SU Supply · IN Influence</span>
+    <span>◆ Province majority</span><span>{RESOURCE_ICON.Stone} ST Stone · {RESOURCE_ICON.Supply} SU Supply · {RESOURCE_ICON.Influence} IN Influence</span>
     <span>✦ Site · ✓ Resolved · ▣ Improvement · ⚑ Task · I Influence markers</span>
     <span><i className="road-key"/>Road</span><span><i className="river-key"/>River/coast</span>
   </div>
