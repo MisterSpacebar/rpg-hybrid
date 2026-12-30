@@ -121,6 +121,10 @@ export function applyBoardAction(board, action, act) {
   const neighbors = adjacency(next.tiles)
   ensure(record, 'Select a valid hex')
   switch (action.type) {
+    case 'supplyBlocked':
+    case 'supplyBase':
+      record[action.type] = !record[action.type]
+      break
     case 'control':
       ensure(controllerNames(next.tiles).includes(value), 'Invalid political controller')
       // A Local Authority is specific to its home settlement.
@@ -156,13 +160,13 @@ export function applyBoardAction(board, action, act) {
       break
     case 'task': next.taskHex = next.taskHex === hex ? null : hex; break
     case 'edge': {
-      ensure(neighbors[hex].includes(other) && ['road','river','bridge'].includes(value), 'Select a valid adjacent crossing')
+      ensure(neighbors[hex].includes(other) && ['road','river','bridge','supplyBlocked'].includes(value), 'Select a valid adjacent crossing')
       const key = edgeKey(hex, other)
       const edge = next.edges[key] ?? { road: false, river: false, bridge: false }
       if (value === 'bridge') ensure(edge.river, 'Record a river crossing before placing a Bridge')
       edge[value] = !edge[value]
       if (!edge.river) edge.bridge = false
-      if (edge.road || edge.river || edge.bridge) next.edges[key] = edge
+      if (edge.road || edge.river || edge.bridge || edge.supplyBlocked) next.edges[key] = edge
       else delete next.edges[key]
       break
     }

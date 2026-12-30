@@ -204,7 +204,7 @@ export function SiteActions({ campaign, selected, board, isGm, locked, onExplore
 function Benefit({ campaign, board, entry, onExplore, isGm, locked }) {
   const status = benefitStatus(campaign, entry)
   const source = board.hexes[entry.hex]
-  if (entry.card && source.discovered) return <p>{source.discovered} · {source.connected ? 'Connected' : 'Check access and supply'}
+  if (entry.card && source.discovered) return <p>{source.discovered} · {source.connected ? 'Rights confirmed · check Regional access for supply' : 'Check access and supply'}
     {isGm && campaign.status !== 'completed' && <button disabled={locked} onClick={() => onExplore({ hex: entry.hex, type: 'access' })}>
       {source.connected ? 'Suspend access' : 'Confirm rights and supply'}</button>}</p>
   if (!status) return null

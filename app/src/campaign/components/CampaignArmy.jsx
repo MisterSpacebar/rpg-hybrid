@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import Toast from './Toast.jsx'
+import { calendar } from '../logic/companyOrders.js'
 import { withGuardianProfiles } from '../logic/guardians.js'
 import { loadCatalog } from '../../builder/catalog.js'
 import { newUnitConfig, resolveUnit, SLOT_ORDER } from '../../builder/engine.js'
@@ -11,6 +12,12 @@ import { derive, normalizeCharacter } from '../../character/engine.js'
 import { withOwnedEquipment } from '../logic/ownedEquipment.js'
 import { acceptSnapshot, discardDraft, editDraft } from '../logic/sync.js'
 import { groupRoster, holdersOf } from '../logic/roster.js'
+
+function HireEnd({ item }) {
+  if (item.contractThrough == null) return null
+  const { season, year } = calendar(item.contractThrough)
+  return <div className="small order-star">Hired through {season} · Year {year}</div>
+}
 
 const empty = { doctrineId: null, commands: [], selections: [] }
 const labelSlot = (s) => ({ C: 'Core', E: 'Elite', R: 'Ranged', V: 'Mobile', S: 'Support', A: 'Asset', H: 'Headquarters' }[s] || s)
@@ -184,6 +191,7 @@ export default function CampaignArmy({ campaign, user, isGm, heroes, approvedHer
       {draftState?.conflict && <div className="bad small" role="status">Your detachment was changed elsewhere. Your unsaved selections are preserved. <button onClick={() => setDraftState(discardDraft)}>Load saved detachment</button></div>}
       {draftState?.dirty && !draftState?.conflict && <p className="muted small">Unsaved detachment changes</p>}
       <p className="muted small">{result.total} / {result.cap ?? 'Hero only'} points, including {hero?.points.total ?? '?'} Hero points</p>
+      {result.units.filter(u => u.missing).map(u => <button key={u.id} onClick={() => remove(u.id)}>Remove expired or missing formation · {u.id}</button>)}
       <ul className="saved-list panel-scroll">{result.units.filter((u) => !u.missing).map((u) => <li key={u.poolId}>
         <div><strong>{u.name}</strong> <span className="muted small">{u.points} pts · {u.models} Models</span>
           <Chips unit={u} active={u.slot} locked={Object.fromEntries(u.eligibleSlots.map((s) => [s, result.slots.unitSlots[s] === 0]))}
@@ -230,6 +238,7 @@ export default function CampaignArmy({ campaign, user, isGm, heroes, approvedHer
             return <li key={item.id}>
               <div>
                 <strong>{unit.name}</strong> <span className="muted small">{unit.points} pts · {unit.models} Models{taken ? ' · Selected by another PC' : ''}</span>
+                <HireEnd item={item}/>
                 <Chips unit={unit} />
               </div>
               <div className="saved-actions">{chosen ? <span className="ok">Selected</span> : <button disabled={taken || !slots.length} onClick={() => add(item.id, slots[0])}>{taken ? 'In use' : slots.length ? 'Deploy' : 'No slot'}</button>}</div>
@@ -325,6 +334,7 @@ export default function CampaignArmy({ campaign, user, isGm, heroes, approvedHer
                 <span className="roster-pts">{unit.points} pts{copies.length > 1 ? ' each' : ''}</span>
               </div>
               <div className="muted small">{unit.models} Models · <span className={free ? 'ok' : ''}>{copies.length > 1 ? `${free} of ${copies.length} available` : free ? 'Available' : 'Deployed'}</span></div>
+              {copies.map(item => <HireEnd key={item.id} item={item}/>)}
               {!!taken.length && <div className="holder-row">{taken.map((c) => {
                 const h = holders.get(c.id)
                 return <span key={c.id} className={`tag holder ${h.uid === user.uid ? 'mine' : ''}`}>{nameOf(h.uid)} · {labelSlot(h.slot)}</span>

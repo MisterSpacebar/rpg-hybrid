@@ -3,6 +3,7 @@ import {
   setDoc, updateDoc, deleteDoc, where, runTransaction,
 } from 'firebase/firestore'
 import { db } from '../../firebase.js'
+import { finishEconomy } from './commerceCloud.js'
 import { FORMATS, bonusXp } from '../logic/limits.js'
 import { orderPatch, progressPatch } from '../logic/companyOrders.js'
 import { loadCatalog } from '../../builder/catalog.js'
@@ -87,6 +88,8 @@ async function saveProgress(expected, uid, action, settings) {
     const current = snap.data()
     if (current.act !== expected.act || current.turn !== expected.turn || current.status !== expected.status ||
         current.explorationRevision !== expected.explorationRevision ||
+        current.commerceRevision !== expected.commerceRevision ||
+        current.memberUids.length !== expected.memberUids.length ||
         current.orderPhase !== expected.orderPhase || current.activeDevelopOrder !== expected.activeDevelopOrder ||
         current.orderProposal?.revision !== expected.orderProposal?.revision ||
         current.patronFactionId !== expected.patronFactionId || bonusXp(current) !== bonusXp(expected)) {
@@ -94,9 +97,10 @@ async function saveProgress(expected, uid, action, settings) {
     }
     let patch
     if (action) {
-      const board = action.target
-        ? (await tx.get(doc(db, 'campaigns', expected.id, 'board', 'state'))).data()?.state : null
-      patch = orderPatch(current, uid, action, board)
+      const map = action.target || action.type === 'finish'
+        ? (await tx.get(doc(db, 'campaigns', expected.id, 'board', 'state'))).data() : null
+      patch = orderPatch(current, uid, action, map?.state)
+      if (action.type === 'finish') finishEconomy(tx, ref, current, patch, map, action)
     } else {
       patch = progressPatch(current, settings)
     }

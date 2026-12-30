@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { ORDERS, PHASES, SEASONS, calendar, cardFor, orderState } from '../logic/companyOrders.js'
 import { advanceTurn, baseXp, bonusXp, XP_CAP } from '../logic/limits.js'
 import { developOrderId } from '../logic/retraining.js'
+import { Commerce, Count, TradeHistory } from './Commerce.jsx'
+import { defaultPCs, dividend } from '../logic/commerce.js'
 import { TILE_ATLAS } from '../logic/board.js'
 
 const location = id => TILE_ATLAS[id.slice(0, 2)]?.hexes.find(h => h.hex === id)?.location
@@ -101,6 +103,7 @@ function Preparation({ campaign, state, isGm, selected, onSelect, onOrder, locke
     </div>}
     {card && <>
       {!expanded && <strong>Review · {title(number)}</strong>}
+      {number === 2 && <p>Choose a legal market for income or name one contract and its source in the objective. Target a resource hex for access.</p>}
       {number === 1 && selected && <p>Select a marked Site on the map and choose Target, or describe a reconnaissance objective.</p>}
       <CardText card={card} supremacy={number > state.highest} act={campaign.act}/>
       <div className="board-toolbar">
@@ -115,7 +118,14 @@ function Preparation({ campaign, state, isGm, selected, onSelect, onOrder, locke
   </>
 }
 
-function Operation({ campaign, state, isGm, onSelect, onOrder, onNavigate, locked, unsaved }) {
+function Operation(props) {
+  const { campaign, state, isGm, onSelect, onOrder, onNavigate, locked, unsaved, board, revision } = props
+  const [count, setCount] = useState(null)
+  const [manual, setManual] = useState('0')
+  const participants = count ?? defaultPCs(campaign)
+  const pcs = Number(participants), provinces = Number(manual)
+  const valid = participants !== '' && manual !== '' && [pcs, provinces, pcs * (board?.tiles.length ?? provinces)].every(n => Number.isSafeInteger(n) && n >= 0)
+  const receipt = valid ? dividend(campaign, board, pcs, provinces) : null
   const { current, phase, supremacy } = state
   const card = cardFor(current.number)
   const results = (campaign.explorations ?? []).filter(e => e.index === state.index && e.outcome !== 'prior')
@@ -130,6 +140,7 @@ function Operation({ campaign, state, isGm, onSelect, onOrder, onNavigate, locke
       {current.objective} <Target id={current.target} onSelect={onSelect}/>
     </div>
     <CardText card={card} supremacy={supremacy} act={campaign.act}/>
+    {card.number === 2 && <Commerce {...props}/>}
     {campaign.retrainDiscountOrder === developOrderId(campaign) && <p>Retraining saved 1 Gold. Apply at most 1 more Gold of Supremacy to other eligible projects at upkeep.</p>}
     {phase === 'operation' ? <>
       <p>{isGm ? 'Play the mission. Check access and costs, then record moves and outcomes. Stay here across sessions as needed.'
@@ -142,21 +153,29 @@ function Operation({ campaign, state, isGm, onSelect, onOrder, onNavigate, locke
       {campaign.pendingDiscovery && <p>Finish the Discovery below before opening Resolution Council.</p>}
       {isGm && <button disabled={locked || !!campaign.pendingDiscovery} onClick={() => {
         if (window.confirm(card.number === 3 ? 'Open Resolution Council? Pending Retraining requests can no longer be approved.'
+          : card.number === 2 && !campaign.commerce?.some(e => !e.external && e.index === state.index) ? 'Close Commerce without any income or contract?'
           : card.number === 1 && !results.length ? 'No expedition recorded. Close Explore without a reward?'
           : 'Finish the operation and open Resolution Council?')) onOrder({ type: 'resolve' })
       }}>Open Resolution Council</button>}
     </> : isGm ? <>
       <p>Record the political result, one Act marker and NPC actions. Settle rewards and upkeep, then pass Council Influence.</p>
+      {next.act !== campaign.act && <div className="board-toolbar">
+        <strong>Provincial Dividend</strong>
+        <Count label="Participating PCs" value={participants} setValue={setCount} locked={locked}/>
+        {!board && <Count label="Provinces at the table" value={manual} setValue={setManual} locked={locked}/>}
+        <span role="status">{receipt ? `${receipt.provinces} Provinces × ${pcs} PCs · +${receipt.gold} Company Gold` : valid ? 'Already awarded' : 'Enter whole counts.'}</span>
+      </div>}
       <div className="board-toolbar">
         <button onClick={() => onNavigate('company')}>Gold &amp; projects</button>
         <button onClick={() => onNavigate('gm')}>Bonus XP &amp; sponsor</button>
-        <button className="primary" disabled={locked || needPatron || unsaved} onClick={() => {
-          if (window.confirm(`Upkeep complete? ${finish} and grant ${xp} XP to each PC? This cannot be undone.`)) onOrder({ type: 'finish' })
+        <button className="primary" disabled={locked || needPatron || unsaved || !valid} onClick={() => {
+          if (window.confirm(`Upkeep complete? ${finish} and grant ${xp} XP to each PC?${receipt ? ' Pay ' + receipt.gold + ' Company Gold in dividends.' : ''} This cannot be undone.`)) onOrder({ type: 'finish', pcs, provinces, revision })
         }}>{finish} (+{xp} XP)</button>
       </div>
       {needPatron && <p>Save a sponsoring faction in GM Controls to enter Act II.</p>}
       {unsaved && <p>Save or discard your edits in GM Controls before advancing.</p>}
-    </> : <p>Review the map and Company rewards. The GM completes upkeep and advances the calendar for everyone.</p>}
+    </> : <p>Review the map and Company rewards. The GM completes upkeep and advances the calendar for everyone.
+      {receipt && board && ` Your faction holds ${receipt.provinces} Provinces. Each participating PC adds ${receipt.provinces} Gold to the treasury when Act ${next.act} begins. The GM confirms attendance.`}</p>}
   </>
 }
 
@@ -187,6 +206,7 @@ export default function OrderHand(props) {
     </div>
     {state.needsSetup ? <Restore {...props} state={state}/> :
       state.phase === 'preparation' ? <Preparation key={state.index} {...props} state={state}/> :
-      state.phase !== 'complete' && <Operation {...props} state={state}/>}
+      state.phase !== 'complete' && <Operation key={state.index} {...props} state={state}/>}
+    <TradeHistory {...props}/>
   </section>
 }

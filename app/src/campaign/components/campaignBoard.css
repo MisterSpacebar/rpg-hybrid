@@ -114,3 +114,12 @@
 .discovery-panel select { max-width:100%; min-width:0; margin:5px 0; }
 .discovery-panel .field input { max-width:100%; }
 .expedition-routes select { max-width:100%; }
+
+/* Keep the source breakdown and agreement history collapsed during play. */
+.regional summary span { display: inline-block; margin-left: 1em; white-space: nowrap; }
+.source-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; margin-bottom: 12px; }
+.source-list > div > div { margin: 6px 0; line-height: 1.35; }
+.trade-mode { border-block: 1px solid var(--border); margin-block: 10px; }
+.trade-mode button[aria-pressed=true] { color: #ffdb91; box-shadow: inset 0 0 0 1px #d1a250; }
+.order-hand .board-toolbar label { min-width: 0; max-width: 100%; }
+.order-hand .trade-count { width: 5em; }

@@ -54,6 +54,8 @@ try {
   await assertFails(propose({turn:2}))
   await assertFails(propose({objective:'x'.repeat(161)}))
   await assertFails(propose({}, {xpTotal:10}))
+  await assertFails(propose({}, {commerce:[{kind:'income', gold:9}], commerceRevision:1}))
+  await assertFails(updateDoc(shared,{dividends:[{act:2,gold:9}], goldBalance:19}))
   await assertFails(propose({}, {orderHistory:[], activeDevelopOrder:'act-1-turn-1'}))
   await assertFails(updateDoc(doc(other,path),{orderProposal, updatedAt:serverTimestamp()}))
   await assertSucceeds(propose())

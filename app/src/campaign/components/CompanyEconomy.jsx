@@ -25,7 +25,7 @@ export default function CompanyEconomy({ campaign, user, isGm, heroes, detachmen
   const [data, setData] = useState(null)
   const [catalog, setCatalog] = useState(null)
   const [form, setForm] = useState(DEFAULT)
-  const [ledgerForm, setLedgerForm] = useState({ amount: '', source: 'Commerce', note: '' })
+  const [ledgerForm, setLedgerForm] = useState({ amount: '', source: 'GM adjustment', note: '' })
   const [decisions, setDecisions] = useState({})
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -157,7 +157,7 @@ export default function CompanyEconomy({ campaign, user, isGm, heroes, detachmen
 
     {sub === 'ledger' && isGm && <section className="panel">
       <h2>GM — Treasury adjustment</h2>
-      <p className="muted small">Record Commerce income, Province dividends, mission rewards or justified manual spending. Every change is logged. Player Marketplace purchases do not need GM approval.</p>
+      <p className="muted small">Commerce and Provincial Dividends post from the board. Use this for other rewards, spending or corrections. Every change is logged. Player Marketplace purchases do not need GM approval.</p>
       <div className="campaign-form">
         <label className="field">Gold change (+ income, − expense)
           <input type="number" step={1} value={ledgerForm.amount} onChange={(e) => setLedgerForm({ ...ledgerForm, amount: e.target.value })} />
@@ -168,7 +168,7 @@ export default function CompanyEconomy({ campaign, user, isGm, heroes, detachmen
           </select>
         </label>
         <label className="field">Details
-          <input maxLength={120} value={ledgerForm.note} onChange={(e) => setLedgerForm({ ...ledgerForm, note: e.target.value })} placeholder="e.g. Four PCs completed Commerce"/>
+          <input maxLength={120} value={ledgerForm.note} onChange={(e) => setLedgerForm({ ...ledgerForm, note: e.target.value })} placeholder="e.g. Mission reward"/>
         </label>
         <button className="primary" disabled={busy || !ledgerForm.amount || !Number.isInteger(Number(ledgerForm.amount))} onClick={() => perform(async () => {
           await awardGold(campaign.id, user.uid, Number(ledgerForm.amount),

@@ -11,6 +11,9 @@ import { TurnGuide, HexGuide } from './BoardGuide.jsx'
 import { DiscoveryDraw, DiscoveryHistory, SiteActions } from './Discoveries.jsx'
 import { saveExpedition } from '../cloud/discoveryCloud.js'
 import { orderState } from '../logic/companyOrders.js'
+import { Supply } from './Commerce.jsx'
+import { supplyNetwork } from '../logic/commerce.js'
+import { saveCommerce } from '../cloud/commerceCloud.js'
 import OrderHand from './OrderHand.jsx'
 import { changeOrder } from '../cloud/campaignCloud.js'
 import Toast from './Toast.jsx'
@@ -130,8 +133,9 @@ export function Inspector({ board, selected, campaign, editable, locked = false,
       <dt>Political control</dt><dd style={{color:controlColor(r.controller)}}>{r.controller}</dd>
       <dt>Province</dt><dd>{province ?? 'No Grand Faction majority'}</dd>
       <dt>Printed resources</dt><dd>{h.resources.join(', ') || 'None'}</dd>
-      {r.discovered && <><dt>Discovered source</dt><dd>{r.discovered} · {r.connected ? 'Connected' : 'Access unconfirmed'}</dd></>}
+      {r.discovered && <><dt>Discovered source</dt><dd>{r.discovered} · {r.connected ? 'Rights confirmed' : 'Access unconfirmed'}</dd></>}
       {r.fixedReward && <><dt>Fixed reward</dt><dd>{r.fixedReward.label} · {r.fixedReward.gold} Gold</dd></>}
+      {r.supplyBlocked && <><dt>Supply</dt><dd>Blocked</dd></>}
       <dt>Influence</dt><dd>{r.influence.join(', ') || 'None'}</dd>
       <dt>Exploration Site</dt><dd>{r.site ? `${r.site} · ${r.resolved ? 'Resolved' : 'Unresolved'}` : 'None'}</dd>
       <dt>Improvement</dt><dd>{r.improvement ?? 'None'}</dd>
@@ -141,11 +145,13 @@ export function Inspector({ board, selected, campaign, editable, locked = false,
       <summary>GM controls · Outcomes and markers</summary>
       <fieldset className="board-fieldset" disabled={locked}>
       <legend>GM controls</legend>
-      <p>Changes save immediately. Record XP and Gold separately in GM Controls and Company &amp; Projects.</p>
+      <p>Changes save immediately. Only record extra rewards manually.</p>
       <label className="field">Political control<select value={r.controller} onChange={e=>act('control',{value:e.target.value})}>{controllers.map(c=><option key={c}>{c}</option>)}</select></label>
       <p className="small muted">Influence markers (maximum two per faction, across the map)</p>
       <div className="board-influence">{factionNames(board.tiles).map(f=><label className="choice small" key={f}><input type="checkbox" checked={r.influence.includes(f)} onChange={()=>act('influence',{faction:f})}/>{f}</label>)}</div>
       <label className="field">Principal Improvement<select value={r.improvement ?? ''} onChange={e=>act('improvement',{value:e.target.value||null})}><option value="">None</option>{IMPROVEMENTS.map(i=><option key={i} disabled={i==='Port'&&!r.coast.length}>{i}</option>)}</select></label>
+      <label className="choice small"><input type="checkbox" checked={!!r.supplyBlocked} onChange={()=>act('supplyBlocked')}/>Block supply here (occupation or terrain)</label>
+      {(r.controller === board.affiliate || r.supplyBase) && <label className="choice small"><input type="checkbox" checked={!!r.supplyBase} onChange={()=>act('supplyBase')}/>Additional supply base while controlled</label>}
       <p>Use manual placement for setup, corrections or special travel. This bypasses the travel preview.</p>
       <label className="field">Place or move strategic marker<select value={move} onChange={e=>setMove(e.target.value)}>
         <option value="party">PC Party</option>{campaign.act>=2&&<option value="company">Company Force</option>}{Object.keys(board.forces).map(f=><option key={f} value={f}>{f} Force</option>)}
@@ -161,8 +167,8 @@ export function Inspector({ board, selected, campaign, editable, locked = false,
         const edge = id && board.edges[edgeKey(selected,id)]
         return <div className="board-edge" key={i}>
           <div className="small"><span className="muted">{coastLabels[i]} · </span>{id ? <button className="board-link" onClick={()=>onSelect(id)}>{id}</button> : 'Map boundary'}</div>
-          {id ? editable ? <div className="board-edge-controls">{['road','river','bridge'].map(kind=><label className="choice small" key={kind}><input type="checkbox" disabled={kind==='bridge'&&!edge?.river} checked={edge?.[kind]===true} onChange={()=>act('edge',{other:id,value:kind})}/>{kind}</label>)}</div>
-            : <span className="muted small">{['road','river','bridge'].filter(kind=>edge?.[kind]).join(', ')||'Ordinary edge'}</span>
+          {id ? editable ? <div className="board-edge-controls">{['road','river','bridge','supplyBlocked'].map(kind=><label className="choice small" key={kind}><input type="checkbox" disabled={kind==='bridge'&&!edge?.river} checked={edge?.[kind]===true} onChange={()=>act('edge',{other:id,value:kind})}/>{kind==='supplyBlocked'?'block supply':kind}</label>)}</div>
+            : <span className="muted small">{['road','river','bridge','supplyBlocked'].filter(kind=>edge?.[kind]).map(kind=>kind==='supplyBlocked'?'supply blocked':kind).join(', ')||'Ordinary edge'}</span>
             : editable ? <label className="choice small"><input type="checkbox" checked={r.coast.includes(i)} onChange={()=>act('coast',{side:i})}/>Coast</label>
             : r.coast.includes(i) ? <span className="small">Coast</span> : null}
         </div>
@@ -190,7 +196,8 @@ export default function CampaignBoard({ campaign, user, isGm, onNavigate, unsave
     setBusy(true); setError('')
     try { await fn() } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
-  const orders = { campaign, isGm, locked, onNavigate, unsaved,
+  const orders = { campaign, isGm, locked, onNavigate, unsaved, board, revision: snapshot?.revision,
+    onTrade: action => run(() => saveCommerce(campaign, user.uid, snapshot?.revision, action)),
     onOrder: action => run(() => changeOrder(campaign, user.uid, action)) }
   return <div className="campaign-board">
     {ready && !board && !cached && <OrderHand {...orders}/>}
@@ -212,6 +219,8 @@ export default function CampaignBoard({ campaign, user, isGm, onNavigate, unsave
 export function PublishedBoard({ board, campaign, isGm, locked, onAction, orders, onExplore }) {
   const [selected, setSelected] = useState('')
   const [preview, setPreview] = useState(false)
+  const [overlay, setOverlay] = useState(false)
+  const network = supplyNetwork(campaign, board)
   const inspector = useRef(null)
   const map = useRef(null)
   const [previewOrder, setPreviewOrder] = useState(null)
@@ -249,7 +258,11 @@ export function PublishedBoard({ board, campaign, isGm, locked, onAction, orders
         ? 'Select a hex to inspect it. Preview travel or open GM controls to record the outcome.'
         : 'Select a hex to inspect it. Preview a route to discuss with your group. The GM saves changes.')
         : 'Select a hex to inspect the final map.'}</p>
-      {exploring && <div className="expedition-routes small">
+      <Supply network={network} selected={current} overlay={overlay} onSelect={id => {
+        setSelected(id); setPreview(false); setOverlay(true)
+        map.current.focus()
+      }}/>
+      {exploring && !overlay && <div className="expedition-routes small">
         <strong>{nearby.length ? 'Open Sites in Party range' : 'No open Sites in Party range'}</strong>
         {!!nearby.length && <select aria-label="Open Sites in Party range" value={nearby.some(([id]) => id === current) ? current : ''}
           onChange={e => setSelected(e.target.value)}>
@@ -270,9 +283,13 @@ export function PublishedBoard({ board, campaign, isGm, locked, onAction, orders
         }}>{markers.map(m=><option key={m.id} value={m.id}>{m.label} · {m.origin}</option>)}</select></label>
         <p>{marker.range===1 ? 'Warfare allows 1 step.' : marker.id==='company' ? 'Mobilize allows 2 steps.' : 'Party travel allows 2 steps during an appropriate operation.'} Numbers show distance by land. Gold circles require a qualifying Road for one extra step. The GM checks passage, terrain and occupation.</p>
       </div>}
-      <StrategicMap board={board} partyRoutes={partyRoutes} selected={current} onSelect={setSelected} onFindParty={()=>setMarkerId('party')}
+      <StrategicMap board={board} network={overlay ? network : null} partyRoutes={overlay ? null : partyRoutes} selected={current} onSelect={setSelected} onFindParty={()=>setMarkerId('party')}
         routes={range ? routes : null} origin={range ? marker.origin : null}>
+        <button aria-pressed={overlay} onClick={() => {
+          setOverlay(v => !v); setPreview(false); setMarkerId('party')
+        }}>Supply Network</button>
         {active && <button aria-pressed={range} onClick={()=>{
+          setOverlay(false)
           if (range) setMarkerId('party')
           setPreview(v=>!v)
         }}>Travel range</button>}
