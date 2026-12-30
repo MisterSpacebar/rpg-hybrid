@@ -127,6 +127,21 @@ service cloud.firestore {
           && (p.target == null || (p.target is string && p.target.matches('[CN][1-6]-[HAB]')
             && p.target in get(/databases/$(database)/documents/campaigns/$(campaignId)/board/state).data.state.hexes));
       }
+      // A player can share the group's pick from a live two-card reveal.
+      // Only the GM transaction settles the Site, inventory, XP and Gold.
+      function validDiscoveryChoice() {
+        let pick = request.resource.data.get('discoveryChoice', null);
+        let draw = resource.data.get('pendingDiscovery', null);
+        return member() && request.auth.uid != resource.data.gmUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['discoveryChoice', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time
+          && resource.data.status == 'active' && resource.data.get('orderPhase', '') == 'operation'
+          && draw is map && draw.options.size() == 2
+          && pick is map && pick.keys().hasOnly(['uid', 'card', 'revision'])
+          && pick.uid == request.auth.uid && pick.card in draw.options
+          && pick.revision is int && pick.revision == (resource.data.get('discoveryChoice', null) == null
+            ? 1 : resource.data.discoveryChoice.revision + 1);
+      }
       allow update: if (gm()
         && request.resource.data.gmUid == resource.data.gmUid
         && request.resource.data.memberUids is list
@@ -140,7 +155,7 @@ service cloud.firestore {
         && request.resource.data.turn is int && request.resource.data.turn >= 1
         && request.resource.data.format == resource.data.format
         && (request.resource.data.patronFactionId == null || request.resource.data.patronFactionId is string))
-        || validOrderProposal() || validMemberPurchase();
+        || validOrderProposal() || validDiscoveryChoice() || validMemberPurchase();
       allow delete: if gm();
 
       match /joinRequests/{uid} {

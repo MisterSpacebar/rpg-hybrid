@@ -25,6 +25,7 @@ export async function initializeBoard(id, uid, setup) {
 }
 
 export async function updateBoard(id, uid, revision, action) {
+  if (action.type === 'resolveSite') throw new Error('Resolve the expedition through Discoveries.')
   await runTransaction(db, async tx => {
     const campaign = requireActiveGm(await tx.get(campaignRef(id)), uid)
     const ref = boardRef(id)

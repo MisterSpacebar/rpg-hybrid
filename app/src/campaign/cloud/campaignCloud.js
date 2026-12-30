@@ -86,6 +86,7 @@ async function saveProgress(expected, uid, action, settings) {
     if (!snap.exists()) throw new Error('Campaign no longer exists.')
     const current = snap.data()
     if (current.act !== expected.act || current.turn !== expected.turn || current.status !== expected.status ||
+        current.explorationRevision !== expected.explorationRevision ||
         current.orderPhase !== expected.orderPhase || current.activeDevelopOrder !== expected.activeDevelopOrder ||
         current.orderProposal?.revision !== expected.orderProposal?.revision ||
         current.patronFactionId !== expected.patronFactionId || bonusXp(current) !== bonusXp(expected)) {

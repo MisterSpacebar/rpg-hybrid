@@ -54,7 +54,8 @@ function Target({ id, onSelect }) {
   return id && <button className="board-link" onClick={() => onSelect(id)}>{id} · {location(id)}</button>
 }
 
-function Preparation({ campaign, state, isGm, selected, onSelect, onOrder, locked }) {
+function Preparation({ campaign, state, isGm, selected, onSelect, onOrder, locked, onPreview }) {
+  const [expanded, setExpanded] = useState(!isGm)
   const [number, setNumber] = useState(null)
   const [objective, setObjective] = useState('')
   const [target, setTarget] = useState(null)
@@ -62,29 +63,45 @@ function Preparation({ campaign, state, isGm, selected, onSelect, onOrder, locke
   const proposal = campaign.orderProposal
   const card = cardFor(number)
   const matchesProposal = proposal && proposal.number === number && proposal.target === target && proposal.objective === objective.trim()
+  const preview = n => {
+    setNumber(n)
+    onPreview?.(n)
+  }
   const submit = () => {
     const prompt = isGm ? `Commit ${card.name} for ${state.season}? This locks the Order and starts the operation.`
       : proposal ? 'Replace the shared proposal for everyone?' : null
     if (!prompt || window.confirm(prompt)) onOrder({ type: isGm ? 'commit' : 'propose', number, objective, target })
   }
   return <>
-    <p>{isGm ? 'Confirm the group’s choice after agreeing on the Stake and faction Maneuvers.' : 'Choose a card to discuss or propose to the group. The GM confirms the Order.'}
-      {' '}<span className="order-star">★ Supremacy</span> {state.highest ? `above ${state.highest}` : 'on the first Order'} · Refresh in Spring</p>
-    <div className="order-cards">
-      {ORDERS.map(c => <button key={c.number} aria-pressed={number === c.number}
-        disabled={used.includes(c.number)} onClick={() => setNumber(number === c.number ? null : c.number)}>
-        <span>{c.number}</span> {c.name}
-        {used.includes(c.number) ? <small>Used</small> : c.number > state.highest && <span className="order-star" aria-label="Supremacy">★</span>}
-      </button>)}
-    </div>
+    {isGm && <div className="board-toolbar">
+      {!proposal && <span>Waiting for a player proposal.</span>}
+      <button aria-expanded={expanded} onClick={() => {
+        setExpanded(!expanded)
+        if (expanded) preview(null)
+      }}>{expanded ? 'Hide hand' : 'Select manually'}</button>
+    </div>}
+    {expanded && <>
+      <p>{isGm ? 'Confirm the group’s choice after agreeing on the Stake and faction Maneuvers.' : 'Choose a card to discuss or propose to the group. The GM confirms the Order.'}
+        {' '}<span className="order-star">★ Supremacy</span> {state.highest ? `above ${state.highest}` : 'on the first Order'} · Refresh in Spring</p>
+      <div className="order-cards">
+        {ORDERS.map(c => <button key={c.number} aria-pressed={number === c.number}
+          disabled={used.includes(c.number)} onClick={() => preview(number === c.number ? null : c.number)}>
+          <span>{c.number}</span> {c.name}
+          {used.includes(c.number) ? <small>Used</small> : c.number > state.highest && <span className="order-star" aria-label="Supremacy">★</span>}
+        </button>)}
+      </div>
+    </>}
     {proposal && !matchesProposal && <div className="board-toolbar">
       <strong>Proposed · {title(proposal.number)}</strong>
       {proposal.objective} <Target id={proposal.target} onSelect={onSelect}/>
       <button disabled={used.includes(proposal.number)} onClick={() => {
-        setNumber(proposal.number); setObjective(proposal.objective); setTarget(proposal.target)
+        preview(proposal.number); setObjective(proposal.objective); setTarget(proposal.target)
+        if (proposal.target) onSelect(proposal.target)
       }}>Review proposal</button>
     </div>}
     {card && <>
+      {!expanded && <strong>Review · {title(number)}</strong>}
+      {number === 1 && selected && <p>Select a marked Site on the map and choose Target, or describe a reconnaissance objective.</p>}
       <CardText card={card} supremacy={number > state.highest} act={campaign.act}/>
       <div className="board-toolbar">
         <input aria-label="Order objective" placeholder="Objective or Stake (optional)" maxLength={160} value={objective}
@@ -101,6 +118,7 @@ function Preparation({ campaign, state, isGm, selected, onSelect, onOrder, locke
 function Operation({ campaign, state, isGm, onSelect, onOrder, onNavigate, locked, unsaved }) {
   const { current, phase, supremacy } = state
   const card = cardFor(current.number)
+  const results = (campaign.explorations ?? []).filter(e => e.index === state.index && e.outcome !== 'prior')
   const next = advanceTurn(campaign)
   const xp = Math.min(XP_CAP, baseXp(campaign.format, next.act, next.turn) + bonusXp(campaign)) - campaign.xpTotal
   const needPatron = next.act > 1 && !campaign.patronFactionId
@@ -119,8 +137,12 @@ function Operation({ campaign, state, isGm, onSelect, onOrder, onNavigate, locke
       {card.number === 3 && <p><button className="board-link" onClick={() => onNavigate('develop')}>Open Talent Retraining</button>
         {' '}· {campaign.retrainOrderUsed === developOrderId(campaign) ? 'Already used this Turn.' :
           isGm ? 'Review requests before closing this operation.' : 'Make a request before the operation closes.'}</p>}
-      {isGm && <button disabled={locked} onClick={() => {
+      {card.number === 1 && !results.length && !campaign.pendingDiscovery && <p>{isGm ? 'Select the expedition hex to record success, failure or reconnaissance.' : 'The GM records the outcome. Choose a reward if two cards appear.'} Only a newly completed Site grants 5 XP per PC.</p>}
+      {results.map(e => <p key={e.hex} role="status">{e.site} · {e.card ? 'Resolved · +' + e.xp + ' XP per PC' : e.outcome === 'scout' ? 'Scouted' : 'Expedition failed'}</p>)}
+      {campaign.pendingDiscovery && <p>Finish the Discovery below before opening Resolution Council.</p>}
+      {isGm && <button disabled={locked || !!campaign.pendingDiscovery} onClick={() => {
         if (window.confirm(card.number === 3 ? 'Open Resolution Council? Pending Retraining requests can no longer be approved.'
+          : card.number === 1 && !results.length ? 'No expedition recorded. Close Explore without a reward?'
           : 'Finish the operation and open Resolution Council?')) onOrder({ type: 'resolve' })
       }}>Open Resolution Council</button>}
     </> : isGm ? <>

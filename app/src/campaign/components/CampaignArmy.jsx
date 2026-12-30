@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import Toast from './Toast.jsx'
+import { withGuardianProfiles } from '../logic/guardians.js'
 import { loadCatalog } from '../../builder/catalog.js'
 import { newUnitConfig, resolveUnit, SLOT_ORDER } from '../../builder/engine.js'
 import { formatProfile, formatStats, optionBrief, splitOptions } from '../../builder/format.js'
@@ -76,7 +77,7 @@ export default function CampaignArmy({ campaign, user, isGm, heroes, approvedHer
     [uid]: editDraft(prev[uid] ?? acceptSnapshot(null, { flexSlots: [], grandThirdCommand: false }), change),
   }))
 
-  useEffect(() => { loadCatalog().then(setCatalog).catch((e) => setMessage(e.message)); loadCharacterData().then(setCharData).catch((e) => setMessage(e.message)) }, [])
+  useEffect(() => { loadCatalog().then(withGuardianProfiles).then(setCatalog).catch((e) => setMessage(e.message)); loadCharacterData().then(setCharData).catch((e) => setMessage(e.message)) }, [])
   useEffect(() => {
     setDraftState((previous) => acceptSnapshot(previous, mySaved))
   }, [campaign.id, JSON.stringify(mySaved)])

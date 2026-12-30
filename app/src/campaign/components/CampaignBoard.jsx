@@ -8,6 +8,9 @@ import { initializeBoard, updateBoard, watchBoard } from '../cloud/boardCloud.js
 import StrategicMap, { controlColor, markersAt, RESOURCE_ICON } from './StrategicMap.jsx'
 import { landRoutes, travelMarkers } from '../logic/boardGuide.js'
 import { TurnGuide, HexGuide } from './BoardGuide.jsx'
+import { DiscoveryDraw, DiscoveryHistory, SiteActions } from './Discoveries.jsx'
+import { saveExpedition } from '../cloud/discoveryCloud.js'
+import { orderState } from '../logic/companyOrders.js'
 import OrderHand from './OrderHand.jsx'
 import { changeOrder } from '../cloud/campaignCloud.js'
 import Toast from './Toast.jsx'
@@ -89,6 +92,7 @@ function BoardLegend({ board }) {
     <div className="board-legend small">
       <span><i className="party-key"/>PC Party</span><span><i className="selection-key"/>Selection</span>
       {Object.entries(RESOURCE_ICON).map(([name,icon])=><span key={name}>{icon} {name}</span>)}
+      {Object.values(board.hexes).some(h => h.discovered) && <span className="discovered-key">Blue resource · Discovery</span>}
       <span>✦ Open Site</span><span>✓ Resolved</span>
     </div>
     <details className="board-reference"><summary>Factions, Forces and map symbols</summary>
@@ -126,6 +130,8 @@ export function Inspector({ board, selected, campaign, editable, locked = false,
       <dt>Political control</dt><dd style={{color:controlColor(r.controller)}}>{r.controller}</dd>
       <dt>Province</dt><dd>{province ?? 'No Grand Faction majority'}</dd>
       <dt>Printed resources</dt><dd>{h.resources.join(', ') || 'None'}</dd>
+      {r.discovered && <><dt>Discovered source</dt><dd>{r.discovered} · {r.connected ? 'Connected' : 'Access unconfirmed'}</dd></>}
+      {r.fixedReward && <><dt>Fixed reward</dt><dd>{r.fixedReward.label} · {r.fixedReward.gold} Gold</dd></>}
       <dt>Influence</dt><dd>{r.influence.join(', ') || 'None'}</dd>
       <dt>Exploration Site</dt><dd>{r.site ? `${r.site} · ${r.resolved ? 'Resolved' : 'Unresolved'}` : 'None'}</dd>
       <dt>Improvement</dt><dd>{r.improvement ?? 'None'}</dd>
@@ -139,7 +145,6 @@ export function Inspector({ board, selected, campaign, editable, locked = false,
       <label className="field">Political control<select value={r.controller} onChange={e=>act('control',{value:e.target.value})}>{controllers.map(c=><option key={c}>{c}</option>)}</select></label>
       <p className="small muted">Influence markers (maximum two per faction, across the map)</p>
       <div className="board-influence">{factionNames(board.tiles).map(f=><label className="choice small" key={f}><input type="checkbox" checked={r.influence.includes(f)} onChange={()=>act('influence',{faction:f})}/>{f}</label>)}</div>
-      {r.site && !r.resolved && <button onClick={()=>window.confirm(`Mark "${r.site}" resolved? This does not award XP or Discovery rewards.`) && act('resolveSite')}>Mark Site resolved</button>}
       <label className="field">Principal Improvement<select value={r.improvement ?? ''} onChange={e=>act('improvement',{value:e.target.value||null})}><option value="">None</option>{IMPROVEMENTS.map(i=><option key={i} disabled={i==='Port'&&!r.coast.length}>{i}</option>)}</select></label>
       <p>Use manual placement for setup, corrections or special travel. This bypasses the travel preview.</p>
       <label className="field">Place or move strategic marker<select value={move} onChange={e=>setMove(e.target.value)}>
@@ -197,31 +202,44 @@ export default function CampaignBoard({ campaign, user, isGm, onNavigate, unsave
       : <>
         {cached&&<p role="status" className="small bad">Showing cached or synchronizing board data. Editing is disabled until connected.</p>}
         {busy&&<p role="status" className="small muted">Saving board change…</p>}
-        <PublishedBoard orders={orders} board={board} campaign={campaign} isGm={isGm} locked={locked}
+        <PublishedBoard onExplore={action => run(() => saveExpedition(campaign, user.uid, snapshot.revision, action))}
+          orders={orders} board={board} campaign={campaign} isGm={isGm} locked={locked}
           onAction={action=>run(()=>updateBoard(campaign.id,user.uid,snapshot.revision,action))}/>
       </>}
   </div>
 }
 
-export function PublishedBoard({ board, campaign, isGm, locked, onAction, orders }) {
+export function PublishedBoard({ board, campaign, isGm, locked, onAction, orders, onExplore }) {
   const [selected, setSelected] = useState('')
   const [preview, setPreview] = useState(false)
   const inspector = useRef(null)
   const map = useRef(null)
+  const [previewOrder, setPreviewOrder] = useState(null)
+  const turn = orderState(campaign)
+  const exploring = (turn.phase === 'preparation' && previewOrder === turn.index) ||
+    (turn.phase === 'operation' && turn.current.number === 1 && !campaign.pendingDiscovery)
+  const discoveryProps = { campaign, board, isGm, locked, onExplore }
   const [markerId, setMarkerId] = useState('party')
   const active = campaign.status !== 'completed'
   const editable = active && isGm
   const markers = travelMarkers(board,campaign.act,isGm)
   const marker = (active && preview && markers.find(m=>m.id===markerId)) || markers[0]
   const routes = landRoutes(board,marker)
-  const current = board.hexes[selected] ? selected : board.partyHex
+  const current = board.hexes[selected] ? selected : turn.current?.target ?? board.partyHex
+  const partyRoutes = exploring ? landRoutes(board, markers[0]) : null
+  const nearby = exploring ? Object.entries(board.hexes)
+    .filter(([id, h]) => h.site && !h.resolved && (id === board.partyHex || partyRoutes[id]))
+    .sort(([a], [b]) => (partyRoutes[a]?.distance ?? 0) - (partyRoutes[b]?.distance ?? 0)) : []
   const range = active && preview
   const positions = [
     ['PC Party',board.partyHex], ['Company Force',board.companyHex],
     ...Object.entries(board.forces).map(([f,h])=>[f+' Force',h]), ['Active Task',board.taskHex],
   ]
   return <>
-    {orders && <OrderHand {...orders} selected={current} onSelect={setSelected}/>}
+    {orders && <OrderHand {...orders} selected={current} onSelect={setSelected}
+      onPreview={n => setPreviewOrder(n === 1 ? turn.index : null)}/>}
+    {campaign.pendingDiscovery && <DiscoveryDraw key={campaign.pendingDiscovery.hex} {...discoveryProps}/>}
+    <DiscoveryHistory {...discoveryProps} onSelect={setSelected}/>
     <div className="board-layout">
     <section className="panel board-main" ref={map} tabIndex={-1}>
       <div className="board-title"><h2>Strategic map</h2>
@@ -231,6 +249,19 @@ export function PublishedBoard({ board, campaign, isGm, locked, onAction, orders
         ? 'Select a hex to inspect it. Preview travel or open GM controls to record the outcome.'
         : 'Select a hex to inspect it. Preview a route to discuss with your group. The GM saves changes.')
         : 'Select a hex to inspect the final map.'}</p>
+      {exploring && <div className="expedition-routes small">
+        <strong>{nearby.length ? 'Open Sites in Party range' : 'No open Sites in Party range'}</strong>
+        {!!nearby.length && <select aria-label="Open Sites in Party range" value={nearby.some(([id]) => id === current) ? current : ''}
+          onChange={e => setSelected(e.target.value)}>
+          <option disabled value="">Inspect a Site…</option>
+          {nearby.map(([id, h]) => {
+            const route = partyRoutes[id]
+            return <option key={id} value={id}>{h.site} · {route ? route.distance + (route.distance === 1 ? ' step' : ' steps') : 'Here'}
+              {route?.needsRoad ? ' via Road' : ''}</option>
+          })}
+        </select>}
+        <span>{nearby.length ? 'Blue rings show land reach. ' : ''}Confirm passage or special access with the GM.</span>
+      </div>}
       {range && <div className="board-travel small">
         <label>Preview from <select value={marker.id} onChange={e=>{
           const next = markers.find(m=>m.id===e.target.value)
@@ -239,7 +270,7 @@ export function PublishedBoard({ board, campaign, isGm, locked, onAction, orders
         }}>{markers.map(m=><option key={m.id} value={m.id}>{m.label} · {m.origin}</option>)}</select></label>
         <p>{marker.range===1 ? 'Warfare allows 1 step.' : marker.id==='company' ? 'Mobilize allows 2 steps.' : 'Party travel allows 2 steps during an appropriate operation.'} Numbers show distance by land. Gold circles require a qualifying Road for one extra step. The GM checks passage, terrain and occupation.</p>
       </div>}
-      <StrategicMap board={board} selected={current} onSelect={setSelected} onFindParty={()=>setMarkerId('party')}
+      <StrategicMap board={board} partyRoutes={partyRoutes} selected={current} onSelect={setSelected} onFindParty={()=>setMarkerId('party')}
         routes={range ? routes : null} origin={range ? marker.origin : null}>
         {active && <button aria-pressed={range} onClick={()=>{
           if (range) setMarkerId('party')
@@ -262,6 +293,7 @@ export function PublishedBoard({ board, campaign, isGm, locked, onAction, orders
       <section className="panel board-guide"><TurnGuide campaign={campaign} isGm={isGm}/></section>
       <Inspector board={board} selected={current} key={current} campaign={campaign}
         editable={editable} locked={locked} onSelect={setSelected} onAction={onAction}>
+        <SiteActions key={turn.index} {...discoveryProps} selected={current}/>
         {editable && campaign.act>=2 && !board.companyHex && <button disabled={locked}
           onClick={()=>onAction({type:'company',hex:board.partyHex})}>Place Company Force with Party</button>}
         <HexGuide {...{board, campaign, isGm, locked, onAction}} selected={current}

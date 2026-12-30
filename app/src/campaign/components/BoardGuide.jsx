@@ -19,7 +19,7 @@ export function TurnGuide({ campaign, isGm }) {
     <h3>Company Orders</h3>
     <p>Select a card above the map to see its action and bonus. Each can be played once per Year and refreshes in Spring. The first Order of the Year gains Supremacy, as does any Order higher than all previous ones that Year.</p>
     {campaign.act===1 && <p>Act I uses the adventuring party. Military and construction options require their usual rights. The Company Force arrives in Act II.</p>}
-    <p>Record rewards and discounts manually, except for automatic Turn and Act XP and the displayed Retraining price.</p>
+    <p>Discovery claims record Site XP, Gold and inventory automatically. Check Discovery history before applying other benefits.</p>
   </details>
 }
 
@@ -53,7 +53,7 @@ export function HexGuide({ board, selected, campaign, isGm, marker, routes, lock
     {!route && !here && <p>Check for a sea route, special passage or a later Turn. Unbridged rivers are excluded from this preview.</p>}
     {here && <p>{preview ? 'Select a numbered hex to review the route.' : isGm ? 'Select a destination and open Travel range to review and record a move.' : 'Choose a destination to see a possible route. The GM records movement.'}</p>}
     {atTask && <p>This is the active Task. Check its objective and the declared Stake before resolving the mission.</p>}
-    {marker.range===2 && r.site && !r.resolved && <p><strong>Explore</strong> · {isGm ? 'After a successful mission, mark this Site resolved and grant the reward and add 5 shared bonus XP once.' : 'Ask about investigating ' + r.site + ' with Explore or another eligible mission.'}</p>}
+    {marker.range===2 && r.site && !r.resolved && <p><strong>Explore</strong> · {isGm ? 'During the operation, confirm the expedition outcome here. Claim a reward once for automatic Site XP.' : 'Ask about investigating ' + r.site + ' with Explore or another eligible mission.'}</p>}
     {r.site && r.resolved && <p>Site resolved. Revisiting earns no further exploration XP.</p>}
     {marker.range===2 && r.controller !== board.affiliate && r.controller !== 'Unclaimed' && <p><strong>Politics</strong> · Consider negotiating passage or resource rights with {r.controller}.</p>}
     {marker.range===2 && r.controller === 'Unclaimed' && !r.improvement && campaign.act>=2 &&
