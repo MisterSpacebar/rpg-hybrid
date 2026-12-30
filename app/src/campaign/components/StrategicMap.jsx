@@ -21,7 +21,7 @@ export const markersAt = (board, id) => [
   ...Object.entries(board.forces).filter(([, loc]) => loc === id).map(([faction]) => faction),
 ]
 
-function Hex({ board, h, x, y, selected, onSelect, routes, origin, partyRoutes, showResources }) {
+function Hex({ board, h, x, y, selected, onSelect, routes, origin, partyRoutes, showResources, network }) {
   const record = board.hexes[h.id]
   const markers = markersAt(board, h.id)
   const forces = markers.filter(name => name !== 'Party')
@@ -36,6 +36,7 @@ function Hex({ board, h, x, y, selected, onSelect, routes, origin, partyRoutes, 
   ].filter(Boolean)
   const reachable = partyRoutes && record.site && !record.resolved && (party || partyRoutes[h.id])
   const description = [
+    network && (network.paths[h.id] ? 'Supply connected' : 'Outside supply network'),
     reachable && 'Open Site in Party range', record.discovered && 'Discovered ' + record.discovered,
     h.id + ' ' + h.location, record.controller, ...h.resources, ...markers,
     province && 'Province held by ' + province,
@@ -76,7 +77,7 @@ function Hex({ board, h, x, y, selected, onSelect, routes, origin, partyRoutes, 
   </g>
 }
 
-export default function StrategicMap({ board, selected, onSelect, onFindParty, routes, origin, partyRoutes, children }) {
+export default function StrategicMap({ board, selected, onSelect, onFindParty, routes, origin, partyRoutes, network, children }) {
   const [fit, setFit] = useState(() => window.matchMedia('(min-width: 901px)').matches)
   const [showResources, setShowResources] = useState(true)
   const scroller = useRef(null)
@@ -128,9 +129,17 @@ export default function StrategicMap({ board, selected, onSelect, onFindParty, r
           {edge.bridge && <line x1={mx-dx*12} y1={my-dy*12} x2={mx+dx*12} y2={my+dy*12} stroke="#f6f0df" strokeWidth="7" strokeLinecap="butt" />}
         </g>
       })}
+      {network && <g pointerEvents="none" aria-hidden="true">
+        {Object.keys(network.paths).map(id => {
+          const [x,y] = locations[id]
+          const traced = network.paths[selected]?.includes(id)
+          return <polygon key={id} points={points(x,y,R-4)} fill={traced ? '#77faac24' : 'none'}
+            stroke={traced ? '#adffb5' : '#70c992'} strokeWidth={traced ? 3 : 1.6} strokeDasharray={traced ? undefined : '5 4'}/>
+        })}
+      </g>}
       {geometry.map(h => {
         const [x,y] = locations[h.id]
-        return <Hex key={h.id} {...{board,h,x,y,selected,onSelect,routes,origin,partyRoutes,showResources}} />
+        return <Hex key={h.id} {...{board,h,x,y,selected,onSelect,routes,origin,partyRoutes,showResources,network}} />
       })}
     </svg>
     </div>

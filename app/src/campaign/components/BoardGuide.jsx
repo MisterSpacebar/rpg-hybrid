@@ -9,7 +9,7 @@ export function TurnGuide({ campaign, isGm }) {
       <li>Reveal Tasks and opportunities. Have the Council Influence holder choose the Stake. Select its target and use <strong>Set Task here</strong>.</li>
       <li>Commit one Maneuver per NPC faction. Ask the players for one Order and objective. Check the route, passage rights and opposition.</li>
       <li>Resolve the mission, award one Act marker and apply NPC actions. Record movement, Sites and political changes separately.</li>
-      <li>Record Gold in Company &amp; Projects and bonus XP in GM Controls. Complete the Turn on the board after upkeep and pass Council Influence.</li>
+      <li>Record any additional Gold in Company &amp; Projects and bonus XP in GM Controls. Complete the Turn on the board after upkeep and pass Council Influence.</li>
     </ol> : <ol>
       <li>Use <strong>Find Party</strong> to locate your group. Select a hex to check its Sites, resources and controller.</li>
       <li>Review the Stake and agree on one unused Order and objective together. Use <strong>Travel range</strong> to propose a route to the GM.</li>
@@ -19,6 +19,8 @@ export function TurnGuide({ campaign, isGm }) {
     <h3>Company Orders</h3>
     <p>Select a card above the map to see its action and bonus. Each can be played once per Year and refreshes in Spring. The first Order of the Year gains Supremacy, as does any Order higher than all previous ones that Year.</p>
     {campaign.act===1 && <p>Act I uses the adventuring party. Military and construction options require their usual rights. The Company Force arrives in Act II.</p>}
+    <p>Open Regional access for reusable resources. Select a source to trace supply from the affiliated Capital, a controlled Supply Camp or another established base. Roads do not grant passage. Rivers need Bridges. Sea links need two Ports or a maritime agreement.</p>
+    <p>Commerce settles once. At each new Act, every Province with an affiliated majority pays 1 Gold per participating PC into the treasury.</p>
     <p>Discovery claims record Site XP, Gold and inventory automatically. Check Discovery history before applying other benefits.</p>
   </details>
 }
