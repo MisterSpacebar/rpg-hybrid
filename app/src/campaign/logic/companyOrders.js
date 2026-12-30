@@ -90,6 +90,7 @@ function restoreHistory(campaign, state, numbers) {
 export function orderPatch(campaign, uid, action, board) {
   const state = orderState(campaign)
   const { index, phase, history, annual } = state
+  if (campaign.pendingDiscovery) throw new Error('Finish the pending Discovery before continuing.')
   if (phase === 'complete') throw new Error('This campaign is complete.')
   if (!campaign.memberUids.includes(uid)) throw new Error('Campaign membership required.')
   const gm = campaign.gmUid === uid

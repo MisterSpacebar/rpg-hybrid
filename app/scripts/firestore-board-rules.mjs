@@ -74,6 +74,23 @@ try {
   assert.equal((await getDoc(shared)).data().xpTotal,5)
   await assertFails(propose())
   await assertSucceeds(propose({turn:2,number:2}))
+  // Only an active reveal admits a shared player choice. No coupled writes.
+  const pick = (card, revision=1, extra={}) => updateDoc(shared, {
+    discoveryChoice:{uid:'pc', card, revision}, updatedAt:serverTimestamp(), ...extra,
+  })
+  await assertFails(pick('G-D1'))
+  await assertSucceeds(updateDoc(doc(gm,path),{orderPhase:'operation',
+    pendingDiscovery:{hex:'C1-H',options:['G-D1','G-D7']}}))
+  await assertFails(pick('G-D2'))
+  await assertFails(pick('G-D1',1,{xpTotal:10}))
+  await assertFails(pick('G-D1',1,{pendingDiscovery:null}))
+  await assertFails(pick('G-D1',1,{explorations:[{card:'G-D1'}]}))
+  await assertFails(pick('G-D1',1,{discoveryChoice:{card:'G-D1',uid:'gm',revision:1}}))
+  await assertSucceeds(pick('G-D1'))
+  await assertFails(pick('G-D7'))
+  await assertSucceeds(pick('G-D7',2))
+  await assertSucceeds(updateDoc(doc(gm,path),{orderPhase:'preparation',pendingDiscovery:null, discoveryChoice:null}))
+  await assertFails(pick('G-D1'))
   await assertFails(deleteDoc(ref(pc)))
   await assertFails(deleteDoc(ref(other)))
   await assertSucceeds(updateDoc(doc(gm,path),{status:'completed'}))

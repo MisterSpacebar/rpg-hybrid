@@ -21,8 +21,8 @@ The app has a functional foundation for running the party and Company, but the s
 2. Choose the allowed number and type of tiles for the campaign's format, the PC-affiliated Grand Faction, Principal Opposition, Founder's Legacy hex, and Party starting location. Other participating factions are independent powers.
 3. The preview shows actual individual hexes and atlas resources, starting control, roads, Sites, and Force markers. Select a tile via any of its hexes to rotate it by 120 degrees within its triangular footprint or swap its slot with another tile. Recommended layouts are connected and place every Capital next to frontier territory. A GM may substitute frontier tiles of the same type. Review that all powers have meaningful strategic access before publishing.
 4. Publish once. Members see the shared board in real time; only the GM can record outcomes. Select a hex to inspect control, derived Province, resources, Site, Improvement, Influence and strategic markers. Roads, river crossings, Bridges and coastline can be recorded using the actual displayed edge adjacency. Mark both coastal endpoints before recording a sea route.
-5. Record actual game outcomes, not intentions. Select **Mark Site resolved** only after its successful mission. Place/move Party, Company and NPC Forces after adjudicating travel; the Company is unavailable in Act I. The active Task marker is a location reference only.
-6. Continue to use the existing XP, Gold and inventory workflows to award, purchase and resolve rewards. Recording an Improvement does not automatically perform a Construct Order, pay costs, grant resource access, or change territory; when recording an established Frontier Outpost, also record the affiliated faction's control if the legal operation established it. No automatic rewards or movement rights arise from marker changes.
+5. Record actual game outcomes, not intentions. Use **Success** only after completing an eligible expedition. Place/move Party, Company and NPC Forces after adjudicating travel; the Company is unavailable in Act I. The active Task marker is a location reference only.
+6. Use the existing XP, Gold and inventory workflows for adjustments outside Discovery claims. Recording an Improvement does not automatically perform a Construct Order, pay costs, grant resource access, or change territory; when recording an established Frontier Outpost, also record the affiliated faction's control if the legal operation established it. No automatic rewards or movement rights arise from marker changes.
 
 The GM may publish a board in an existing campaign; it starts at atlas defaults and does not infer earlier actions. If founding has occurred, the Company starts beside the Party and can be moved to its actual location. The layout and Grand Faction roles are fixed at publication. This version supports a connected stock footprint, slot swaps, and 120° H/A/B rotations, not arbitrary freeform tile placement. Coastlines, rivers and shipping connections are deliberately not inferred from location names.
 
@@ -30,7 +30,7 @@ The GM may publish a board in an existing campaign; it starts at atlas defaults 
 
 Open **Strategic Board** in the existing lobby. The shared hand works even before publishing a map. Publish the map to attach hex targets.
 
-1. **Preparation Council** — Agree on the Stake and NPC Maneuvers at the table. Select an unused card for its Appendix A instructions and bonus preview. A player can type an objective, optionally select a map hex and press **Target**, then propose the Order. There is one shared suggestion. A replacement requires confirmation in the app. The GM can review and edit the proposal or enter the group’s decision directly.
+1. **Preparation Council** — Agree on the Stake and NPC Maneuvers at the table. Select an unused card for its Appendix A instructions and bonus preview. A player can type an objective, optionally select a map hex and press **Target**, then propose the Order. There is one shared suggestion. A replacement requires confirmation in the app. The GM can review and edit the proposal directly. The full GM hand starts collapsed. Choose **Select manually** for solo testing or an in-person decision.
 2. **Company Operation** — The GM confirms one Order. This locks the card, objective and target across reloads and sessions. Selecting a saved target takes you to its hex without moving a marker. Resolve the operation and record changes on the board. Develop opens Talent Retraining under **Company & Projects**. Approve any request before opening Resolution Council.
 3. **Resolution Council** — Record the result, one Act marker, NPC actions and upkeep. Use **GM Controls** for bonus XP and the sponsoring faction, and **Company & Projects** for Gold. Save the sponsor before entering Act II. Pass Council Influence at the table. Complete the Turn on the board. The app awards the existing 5 Turn XP and 5 XP upon entering Acts II–IV, subject to the 250 XP cap. The GM can now apply any paid Retraining and reapprove the Hero.
 
@@ -38,7 +38,19 @@ The first Order of each Year earns Supremacy. Later cards must exceed the highes
 
 **Existing lobbies** — On first use midyear, the GM records one distinct Order for each earlier season of this Year. Any recorded Develop for this Year is preserved, including a current operation. This step does not replay XP, purchases, rewards or payments. Older Years have no reconstructed history. Use the updated client in every session.
 
-**Scope** — The app tracks Orders, timing, Supremacy and progression. The GM handles political outcomes, project allowances, other Order effects, rewards and costs. A new Retraining approval with Develop Supremacy automatically charges 1 Gold instead of 2. Apply at most 1 further Gold of discount against other eligible Develop spending in the ledger. The combined cost cannot fall below 1 Gold. Other bonuses are instructions for the table.
+**Scope** — The app tracks Orders, timing, Supremacy and progression. The GM handles political outcomes, project allowances, other Order effects, rewards and costs. A new Retraining approval with Develop Supremacy automatically charges 1 Gold instead of 2. Apply at most 1 further Gold of discount against other eligible Develop spending in the ledger. The combined cost cannot fall below 1 Gold. Explore Supremacy is handled in the Discovery draw. Other bonuses are instructions for the table.
+
+## Exploring a Site
+
+1. In Preparation Council, select **Explore**. Dashed blue rings and the Site list preview ordinary land reach, including the current hex and qualifying Roads. Choose a hex, press **Target**, then propose or confirm the Order. The GM adjudicates passage, special travel, mission eligibility and challenges. An expedition never moves the Party automatically.
+2. During the operation, inspect the destination. The GM records **Failure**, **Scout only** or **Success**. Failure and scouting leave an unresolved Site open and give no rewards. Reconnaissance can also target an ordinary hex. For a different Order or an additional Site, the GM must confirm that a separate mission qualifies.
+3. Success saves one shared draw from Appendix G. With Explore Supremacy the group chooses between two cards when available. A player shares the choice or the GM selects for the table. The other card stays in the pool. Reloading keeps the same reveal. Complete the claim before opening Resolution Council.
+4. The GM confirms any equipment, formation, contact or other choices. The claim marks the Site resolved and awards 5 bonus XP per PC up to the existing cap. The app records Gold, inventory and any discovered source together with the Site. The ordinary Turn award remains separate. Do not enter the same XP or Gold again.
+5. Expand **Discovery history** to revisit outcomes and conditions. Confirm or suspend resource access after checking agreements and supply. A blue resource stays on the map even when disconnected. Political control and political Influence markers are unchanged. The GM tracks ordinary supply ratings, Workshop payments and actual movement separately.
+
+**Special cases** — Before committing the Order, the GM can use **Site setup and past rewards** to set a fixed reward with an optional Gold amount. Record any additional named effect at the table. Fixed rewards do not spend a card. An empty deck normally awards 2 Gold. For older campaigns use **Record past result** to retire an already claimed card without replaying payouts. Existing resolved flags are respected. Unknown prior cards cannot be inferred.
+
+**Inventory and rights** — Equipment comes from existing profiles with a combined 75 Point limit. Buried Arsenal limits the cache to ordinary items or applies its immediate credit to one base formation. The app treats non-Elite, non-Unique ordinary troops outside Artillery and Large Assets as Regular candidates, subject to GM approval. Guardian’s Rest uses eligible bestiary profiles up to 75 Points as Assets in the campaign roster only. Fallen Banner reserves a named non-Core profile for a later paid recruitment through Recruit or a qualifying agreement. Both the Banner and Lost Forge benefits expire after the following Act. Record the Workshop discount once after applying it to a legal construction payment. The Waystone provides one assisted passage. Record its use and the actual movement separately.
 
 ## Data and permissions
 
@@ -48,6 +60,8 @@ The first Order of each Year earns Supremacy. Later cards must exceed the highes
 
 The campaign document stores a bounded Order history (at most 33 Turns), the phase and an optional player proposal. History records use absolute Turn indices. The app derives season, Year and Supremacy from those indices and campaign format. GM transactions validate the current position and phase and update XP together with advancement. Members may only suggest an Order during preparation. The proposal rule checks identity, revision, Turn, text length, card range and any target against the published board. The GM confirms a legal Order through the app.
 
+The campaign document also stores expedition history, a pending reveal and the optional player choice. Members can only select a card from an active two-card reveal. GM transactions compare revisions and the current Turn before applying a claim to the campaign, board, inventory and Gold ledger. The remaining deck is the set of Appendix G cards absent from the claimed and imported history.
+
 ## Verification and deployment
 
 From `app/`:
@@ -56,12 +70,12 @@ From `app/`:
 - `npm run build`
 - Firestore integration test (with the Node 20 / Java 21-compatible Firebase CLI 14.27.0 and `@firebase/rules-unit-testing` installed): `firebase emulators:exec --project demo-rpg-market --only firestore "node scripts/firestore-board-rules.mjs"`
 
-Deploy the updated Firestore rules before the Hosting build. Previous rules will reject player proposals. No database migration or map reset is needed.
+Deploy the updated Firestore rules before the Hosting build. Previous rules will reject shared Discovery choices. No database migration or map reset is needed.
 
 ## Recommended next sequence
 
 1. Grand Faction Maneuvers, political Agendas and Stakes: target a real hex, snapshot Local Influence at declaration, record hidden/revealed commitments, neutral opportunities, exactly one Act marker, reward and Council Influence transition. Distinguish political victory from physical map consequences.
-2. Operation resolution and ledgers: explicit movement paths (roads, Bridges, Port routes, passage rights), resource-access and construction transactions, Site/Discovery and XP receipts, provincial dividends once per Act, mission outcome and recovery. Do not duplicate the current economics or progression systems.
+2. Operation resolution and ledgers: explicit movement paths (roads, Bridges, Port routes, passage rights), resource-access and construction transactions, provincial dividends once per Act, mission outcome and recovery. Do not duplicate the current economics or progression systems.
 3. Opposition persistent forces/assets, alliances, operation log and final Act resolution. Only then consider optional tactical encounter tools; an automated tactical battle simulator is not required for a playable tabletop campaign.
 
 ## Reading the map and planning travel

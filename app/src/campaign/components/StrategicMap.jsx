@@ -21,7 +21,7 @@ export const markersAt = (board, id) => [
   ...Object.entries(board.forces).filter(([, loc]) => loc === id).map(([faction]) => faction),
 ]
 
-function Hex({ board, h, x, y, selected, onSelect, routes, origin, showResources }) {
+function Hex({ board, h, x, y, selected, onSelect, routes, origin, partyRoutes, showResources }) {
   const record = board.hexes[h.id]
   const markers = markersAt(board, h.id)
   const forces = markers.filter(name => name !== 'Party')
@@ -30,10 +30,13 @@ function Hex({ board, h, x, y, selected, onSelect, routes, origin, showResources
   const route = routes?.[h.id]
   const icons = [
     ...(showResources ? h.resources.map(name => RESOURCE_ICON[name]) : []),
+    showResources && record.discovered && RESOURCE_ICON[record.discovered],
     record.site && (record.resolved ? '✓' : '✦'), record.improvement && '▣',
     board.taskHex === h.id && '⚑', record.influence.length ? '●' : '',
   ].filter(Boolean)
+  const reachable = partyRoutes && record.site && !record.resolved && (party || partyRoutes[h.id])
   const description = [
+    reachable && 'Open Site in Party range', record.discovered && 'Discovered ' + record.discovered,
     h.id + ' ' + h.location, record.controller, ...h.resources, ...markers,
     province && 'Province held by ' + province,
     record.site && (record.resolved ? 'Resolved' : 'Unresolved') + ' Site: ' + record.site,
@@ -49,6 +52,8 @@ function Hex({ board, h, x, y, selected, onSelect, routes, origin, showResources
     <title>{description}</title>
     <polygon className="hex-hit" points={points(x,y,R-3)} fill="transparent"
       stroke={selected === h.id ? '#ffcf71' : 'transparent'} strokeWidth="2.8" />
+    {reachable && <polygon className="reachable-site" points={points(x,y,R-6)} stroke="#93d5ff" strokeWidth="2"
+      strokeDasharray="4 3" fill="#79bdf51a" pointerEvents="none"/>}
     {party && <g className="party-ring">
       <polygon points={points(x,y,R-9)} fill="none" stroke="#89f7e6" strokeWidth="2.5" />
       <path transform={`translate(${x} ${y-53})`} d="M0 9 Q-7 2 -7 -2 A7 7 0 1 1 7 -2 Q7 2 0 9Z" fill="#89f7e6" stroke="#112c30"/>
@@ -58,8 +63,8 @@ function Hex({ board, h, x, y, selected, onSelect, routes, origin, showResources
     {province && <path transform={`translate(${x+21} ${y-32})`} d="M0 -4L4 0L0 4L-4 0Z" fill={controlColor(province)}/>}
     <text x={x} y={y-8} className="hex-name">{mapLabel(h)}</text>
     {icons.map((icon,i) => <text key={i} className="hex-symbol"
-      x={x+(i-(icons.length-1)/2)*15} y={y+13}
-      fill={icon==='✦' ? '#ffd06f' : icon==='✓' ? '#92c4ac' : '#ede6ce'}>{icon}</text>)}
+      x={x+(i-(icons.length-1)/2)*Math.min(15, 87/icons.length)} y={y+13}
+      fill={showResources && record.discovered && i === h.resources.length ? '#8edaff' : icon==='✦' ? '#ffd06f' : icon==='✓' ? '#92c4ac' : '#ede6ce'}>{icon}</text>)}
     {forces.map((name,i) => <g key={name} transform={`translate(${x+(i-(forces.length-1)/2)*14} ${y+29})`}>
       <path d="M-6 -6H6V1Q5 6 0 8Q-5 6 -6 1Z" fill={name==='Company' ? '#f7f1d8' : controlColor(name)} stroke="#15242e" />
       {name==='Company' && <path d="M-3 -2L0 2L3 -2" fill="none" stroke="#15242e" strokeWidth="2"/>}
@@ -71,7 +76,7 @@ function Hex({ board, h, x, y, selected, onSelect, routes, origin, showResources
   </g>
 }
 
-export default function StrategicMap({ board, selected, onSelect, onFindParty, routes, origin, children }) {
+export default function StrategicMap({ board, selected, onSelect, onFindParty, routes, origin, partyRoutes, children }) {
   const [fit, setFit] = useState(() => window.matchMedia('(min-width: 901px)').matches)
   const [showResources, setShowResources] = useState(true)
   const scroller = useRef(null)
@@ -125,7 +130,7 @@ export default function StrategicMap({ board, selected, onSelect, onFindParty, r
       })}
       {geometry.map(h => {
         const [x,y] = locations[h.id]
-        return <Hex key={h.id} {...{board,h,x,y,selected,onSelect,routes,origin,showResources}} />
+        return <Hex key={h.id} {...{board,h,x,y,selected,onSelect,routes,origin,partyRoutes,showResources}} />
       })}
     </svg>
     </div>
