@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { derive, attackMatches, CHARACTERISTICS, SKILLS } from '../../character/engine.js'
 import { choiceSpecs, TIERS } from '../../character/talents.js'
+import { retrainingPrice } from '../logic/companyOrders.js'
 import { checkRetraining, developOrderId, retrainingChoices, RETRAINING_GOLD } from '../logic/retraining.js'
 import {
-  finalizeRetraining, openDevelopOrder, resolveRetraining,
+  finalizeRetraining, resolveRetraining,
   submitRetraining, watchRetrainingRequests,
 } from '../cloud/retrainingCloud.js'
 
@@ -38,6 +39,7 @@ export default function RetrainingPanel({ campaign, user, isGm, heroes, data, ta
     panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [target])
   const mySheet = heroes.find((h) => h.ownerUid === user.uid)?.sheet
+  const price = retrainingPrice(campaign)
   const currentOrder = developOrderId(campaign)
   const open = campaign.activeDevelopOrder === currentOrder && campaign.status !== 'completed'
   const used = campaign.retrainOrderUsed === currentOrder
@@ -61,15 +63,12 @@ export default function RetrainingPanel({ campaign, user, isGm, heroes, data, ta
   }
   return <section className={`panel span-2${target ? ' retrain-target' : ''}`} ref={panelRef}>
     <h2>Talent Retraining · Develop</h2>
-    <p className="muted small">A Develop Order permits one Talent replacement for the entire Company, for {RETRAINING_GOLD} Gold. The replacement must stay in the same Tier and keep the pyramid legal. It becomes effective after the current Turn and needs a new GM character approval for deployment.</p>
-    <p className="small">Current Turn: Act {campaign.act}, Turn {campaign.turn} · {open ? used ? 'Retraining already used' : 'Develop available' : 'Develop not declared'}</p>
+    <p className="muted small">A Develop Order permits one Talent replacement for the entire Company, normally for {RETRAINING_GOLD} Gold. The replacement must stay in the same Tier and keep the pyramid legal. It becomes effective after the current Turn and needs a new GM character approval for deployment.</p>
+    <p className="small">Current Turn: Act {campaign.act}, Turn {campaign.turn} · {used ? 'Retraining already used' : open ? 'Develop available' : 'Retraining closed'}</p>
     {message && <p role="status" className="small">{message}</p>}
-    {isGm && <div className="saved-actions">
-      <button disabled={busy || used || open || campaign.status === 'completed'} onClick={() =>
-        invoke(() => openDevelopOrder(campaign.id, user.uid), 'Develop Order recorded for the current Turn')}>
-        Mark Develop for this Turn
-      </button>
-    </div>}
+    {!open && !used && campaign.status !== 'completed' && <p className="muted small">Retraining opens when the GM confirms Develop on the Strategic Board and closes at Resolution Council.</p>}
+    {open && !used && price < RETRAINING_GOLD && <p className="small">Supremacy reduces this project to {price} Gold. Count this saving toward the Company’s combined 2 Gold discount.</p>}
+    {used && <p className="small">After the Turn ends, the GM can apply approved Retraining here and review the updated Hero in GM Controls.</p>}
     {!isGm && <>
       {!mySheet && <p className="muted small">Save a campaign Hero before attempting Retraining.</p>}
       {!!mySheet && <>
@@ -108,10 +107,10 @@ export default function RetrainingPanel({ campaign, user, isGm, heroes, data, ta
         </div>}
         {review && !review.ok && <p className="bad small">{review.error}</p>}
         <button className="primary" disabled={busy || !open || used || !!existing || !current || !review?.ok ||
-            (campaign.goldBalance ?? 0) < RETRAINING_GOLD}
+            (campaign.goldBalance ?? 0) < price}
           onClick={() => invoke(() => submitRetraining(campaign.id, user.uid, data, tier, index, newTalent),
             'Retraining submitted for GM to confirm this Develop opportunity')}>
-          Request Retraining · {RETRAINING_GOLD} Gold if confirmed
+          Request Retraining · {price} Gold if confirmed
         </button>
         {!!existing && <p className="muted small">Your request this Turn: {existing.status}. {existing.status === 'approved' ? 'Paid; will become effective after this Turn.' : ''}</p>}
       </>}
@@ -128,9 +127,9 @@ export default function RetrainingPanel({ campaign, user, isGm, heroes, data, ta
           <div className="saved-actions">
             {r.status === 'requested' && <>
               <button className="primary" disabled={busy || used || !open || r.orderId !== currentOrder ||
-                  (campaign.goldBalance ?? 0) < RETRAINING_GOLD}
+                  (campaign.goldBalance ?? 0) < price}
                 onClick={() => invoke(() => resolveRetraining(campaign.id, r.id, user.uid, data, true),
-                  'Retraining approved, 2 Gold spent; applies after this Turn')}>Confirm · 2 Gold</button>
+                  `Retraining approved for ${price} Gold. Applies after this Turn.`)}>Confirm · {price} Gold</button>
               <button disabled={busy} onClick={() =>
                 invoke(() => resolveRetraining(campaign.id, r.id, user.uid, data, false), 'Request declined')}>
                 Decline

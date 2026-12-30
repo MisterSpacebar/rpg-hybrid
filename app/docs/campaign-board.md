@@ -1,6 +1,6 @@
-# Strategic campaign board — first playable map milestone
+# Strategic campaign board and seasonal Company Orders
 
-## Readiness audit (base main: 768c2fc)
+## Original map readiness audit (base main 768c2fc)
 
 The app has a functional foundation for running the party and Company, but the strategic campaign turn itself is currently GM-adjudicated. The campaign board is the next dependency for making politics, territory, exploration and warfare interact rather than adding more isolated character/equipment features.
 
@@ -26,11 +26,27 @@ The app has a functional foundation for running the party and Company, but the s
 
 The GM may publish a board in an existing campaign; it starts at atlas defaults and does not infer earlier actions. If founding has occurred, the Company starts beside the Party and can be moved to its actual location. The layout and Grand Faction roles are fixed at publication. This version supports a connected stock footprint, slot swaps, and 120° H/A/B rotations, not arbitrary freeform tile placement. Coastlines, rivers and shipping connections are deliberately not inferred from location names.
 
+## Playing a campaign Turn
+
+Open **Strategic Board** in the existing lobby. The shared hand works even before publishing a map. Publish the map to attach hex targets.
+
+1. **Preparation Council** — Agree on the Stake and NPC Maneuvers at the table. Select an unused card for its Appendix A instructions and bonus preview. A player can type an objective, optionally select a map hex and press **Target**, then propose the Order. There is one shared suggestion. A replacement requires confirmation in the app. The GM can review and edit the proposal or enter the group’s decision directly.
+2. **Company Operation** — The GM confirms one Order. This locks the card, objective and target across reloads and sessions. Selecting a saved target takes you to its hex without moving a marker. Resolve the operation and record changes on the board. Develop opens Talent Retraining under **Company & Projects**. Approve any request before opening Resolution Council.
+3. **Resolution Council** — Record the result, one Act marker, NPC actions and upkeep. Use **GM Controls** for bonus XP and the sponsoring faction, and **Company & Projects** for Gold. Save the sponsor before entering Act II. Pass Council Influence at the table. Complete the Turn on the board. The app awards the existing 5 Turn XP and 5 XP upon entering Acts II–IV, subject to the 250 XP cap. The GM can now apply any paid Retraining and reapprove the Hero.
+
+The first Order of each Year earns Supremacy. Later cards must exceed the highest number played that Year. In a Local campaign, playing 4, 1 and 3 leaves all three spent when Act II starts in Winter. Playing 5 then earns Supremacy. All seven cards return next Spring. Expand **Order history** to see prior decisions.
+
+**Existing lobbies** — On first use midyear, the GM records one distinct Order for each earlier season of this Year. Any recorded Develop for this Year is preserved, including a current operation. This step does not replay XP, purchases, rewards or payments. Older Years have no reconstructed history. Use the updated client in every session.
+
+**Scope** — The app tracks Orders, timing, Supremacy and progression. The GM handles political outcomes, project allowances, other Order effects, rewards and costs. A new Retraining approval with Develop Supremacy automatically charges 1 Gold instead of 2. Apply at most 1 further Gold of discount against other eligible Develop spending in the ledger. The combined cost cannot fall below 1 Gold. Other bonuses are instructions for the table.
+
 ## Data and permissions
 
 `campaigns/{campaignId}/board/state` is a versioned, revision-numbered document. It stores placements in axial coordinates, mutable per-hex outcomes, undirected edges keyed by sorted hex IDs, coast sides, explicit sea-route endpoints, Party/Force/Task locations and political roles. Static names and resource symbols are read from `rules_data_json/campaign/12_tri_hex_atlas_and_territorial_development.json` rather than copied into storage. Provinces are derived from two-of-three Grand Faction political control, never from Influence or occupation.
 
 `logic/board.js` contains pure geometry, initialization and action logic. `cloud/boardCloud.js` saves via Firestore transactions that require the current GM, active campaign and expected revision; no last-write-wins overwrite on stale map edits. Firestore rules allow members to read the singleton and only the active GM to create or update it, enforce revision and immutable setup, and allow GM cleanup when deleting a campaign. GM adjudication is trusted; the rules do not implement every individual game mechanic.
+
+The campaign document stores a bounded Order history (at most 33 Turns), the phase and an optional player proposal. History records use absolute Turn indices. The app derives season, Year and Supremacy from those indices and campaign format. GM transactions validate the current position and phase and update XP together with advancement. Members may only suggest an Order during preparation. The proposal rule checks identity, revision, Turn, text length, card range and any target against the published board. The GM confirms a legal Order through the app.
 
 ## Verification and deployment
 
@@ -40,21 +56,20 @@ From `app/`:
 - `npm run build`
 - Firestore integration test (with the Node 20 / Java 21-compatible Firebase CLI 14.27.0 and `@firebase/rules-unit-testing` installed): `firebase emulators:exec --project demo-rpg-market --only firestore "node scripts/firestore-board-rules.mjs"`
 
-Deploy the updated Firestore rules and Hosting build together. An older rules deployment denies the new board collection. No migration of existing campaign documents is needed; the board document is created on first publication. This milestone does not change balances, character data or deployment calculations.
+Deploy the updated Firestore rules before the Hosting build. Previous rules will reject player proposals. No database migration or map reset is needed.
 
 ## Recommended next sequence
 
-1. Seasonal campaign turn and Order hand: shared Year/Season derived from campaign position, available Order cards, Spring refresh, annual Supremacy, explicit chosen Order, Phase/Turn locks. Integrate the current Develop workflow without a second independent tracker.
-2. Grand Faction Maneuvers, political Agendas and Stakes: target a real hex, snapshot Local Influence at declaration, record hidden/revealed commitments, neutral opportunities, exactly one Act marker, reward and Council Influence transition. Distinguish political victory from physical map consequences.
-3. Operation resolution and ledgers: explicit movement paths (roads, Bridges, Port routes, passage rights), resource-access and construction transactions, Site/Discovery and XP receipts, provincial dividends once per Act, mission outcome and recovery. Do not duplicate the current economics or progression systems.
-4. Opposition persistent forces/assets, alliances, operation log and final Act resolution. Only then consider optional tactical encounter tools; an automated tactical battle simulator is not required for a playable tabletop campaign.
+1. Grand Faction Maneuvers, political Agendas and Stakes: target a real hex, snapshot Local Influence at declaration, record hidden/revealed commitments, neutral opportunities, exactly one Act marker, reward and Council Influence transition. Distinguish political victory from physical map consequences.
+2. Operation resolution and ledgers: explicit movement paths (roads, Bridges, Port routes, passage rights), resource-access and construction transactions, Site/Discovery and XP receipts, provincial dividends once per Act, mission outcome and recovery. Do not duplicate the current economics or progression systems.
+3. Opposition persistent forces/assets, alliances, operation log and final Act resolution. Only then consider optional tactical encounter tools; an automated tactical battle simulator is not required for a playable tabletop campaign.
 
 ## Reading the map and planning travel
 
 **Find Party** centers the mint inset border and pin. The gold outline follows the selected hex independently. A white shield represents the Company and colored shields identify NPC Forces. Map labels are short aliases. The inspector, accessible names and tooltips preserve full atlas locations and permanent IDs. Toggle Resources to hide printed symbols. The expanded map key distinguishes printed Influence from Political Influence markers.
 
-Open the role-specific turn guide for the current season, the council sequence and the seven Orders. Order availability is still tracked at the table. Selecting a hex shows context for Sites, political access and development. Use the inspector’s expandable sections for GM edits and geography.
+Open the role-specific turn guide for the council sequence. The shared hand tracks Order availability. Selecting a hex shows context for Sites, political access and development. Use the inspector’s expandable sections for GM edits and geography.
 
 **Travel range** previews one shortest ordinary land route to each numbered destination. Players can inspect Party and placed Company routes. The GM can also plan NPC Warfare and confirm moves. Gold circles indicate that the route needs a qualifying Road. Paths use actual shared edges and never count more than one extra step. Unbridged rivers, sea routes and exceptional passage are excluded from automatic routing. Check rights, occupation, available Orders and special effects at the table. Confirming movement updates only the selected marker’s destination. The board does not save the path or spend movement. The GM can still use manual placement for special routes and corrections.
 
-The preview is local to each viewer. It uses the existing board document and permissions, with no migration or Firestore rules changes.
+The travel preview is local to each viewer and uses the existing board document and permissions.

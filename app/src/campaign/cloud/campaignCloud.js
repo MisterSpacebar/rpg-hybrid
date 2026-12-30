@@ -1,9 +1,10 @@
 import {
   addDoc, collection, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp,
-  setDoc, updateDoc, deleteDoc, where,
+  setDoc, updateDoc, deleteDoc, where, runTransaction,
 } from 'firebase/firestore'
 import { db } from '../../firebase.js'
-import { FORMATS, baseXp, bonusXp } from '../logic/limits.js'
+import { FORMATS, bonusXp } from '../logic/limits.js'
+import { orderPatch, progressPatch } from '../logic/companyOrders.js'
 import { loadCatalog } from '../../builder/catalog.js'
 import { seedStandardRecruitmentOffers, seedDefaultEquipmentOffers } from './marketCloud.js'
 import { loadCharacterData } from '../../character/data.js'
@@ -76,25 +77,42 @@ export async function rejectJoin(campaignId, uid) {
   await deleteDoc(doc(membersRef(campaignId), uid))
 }
 
-export async function updateCampaignProgress(campaign, patch) {
-  const next = { ...campaign, ...patch }
-  if (!FORMATS[next.format] || next.turn < 1) throw new Error('Invalid campaign position')
-  const bonus = Number.isInteger(patch.bonusXp) ? patch.bonusXp : bonusXp(campaign)
-  if (bonus < 0) throw new Error('Bonus XP cannot be negative')
-  const xpTotal = baseXp(next.format, next.act, next.turn) + bonus
-  if (xpTotal < campaign.xpTotal) throw new Error('Campaign XP cannot decrease; progress only moves forward')
-  const update = {
-    act: next.act, turn: next.turn, status: next.status ?? 'active',
-    patronFactionId: next.patronFactionId || null, bonusXp: bonus, xpTotal: Math.min(xpTotal, 250),
-  }
-  await updateDoc(campaignRef(campaign.id), { ...update, updatedAt: serverTimestamp() })
-  // Automatically establish ordinary recruitment rights when a Patron is
-  // selected. No per-unit GM publication or PC approval is required.
-  if (update.act >= 2 && update.patronFactionId) {
-    const catalog = await loadCatalog()
-    await seedStandardRecruitmentOffers(campaign.id, campaign.gmUid, { ...campaign, ...update }, catalog)
+// Both paths read the live position. A retried transaction must never apply a
+// double-click to the next season or overwrite a concurrent bonus XP edit.
+async function saveProgress(expected, uid, action, settings) {
+  const ref = campaignRef(expected.id)
+  const saved = await runTransaction(db, async tx => {
+    const snap = await tx.get(ref)
+    if (!snap.exists()) throw new Error('Campaign no longer exists.')
+    const current = snap.data()
+    if (current.act !== expected.act || current.turn !== expected.turn || current.status !== expected.status ||
+        current.orderPhase !== expected.orderPhase || current.activeDevelopOrder !== expected.activeDevelopOrder ||
+        current.orderProposal?.revision !== expected.orderProposal?.revision ||
+        current.patronFactionId !== expected.patronFactionId || bonusXp(current) !== bonusXp(expected)) {
+      throw new Error('Campaign changed in another session. Review the latest Turn and try again.')
+    }
+    let patch
+    if (action) {
+      const board = action.target
+        ? (await tx.get(doc(db, 'campaigns', expected.id, 'board', 'state'))).data()?.state : null
+      patch = orderPatch(current, uid, action, board)
+    } else {
+      patch = progressPatch(current, settings)
+    }
+    tx.update(ref, { ...patch, updatedAt: serverTimestamp() })
+    return { ...current, ...patch }
+  })
+  if ((!action || action.type === 'finish') && saved.act >= 2 && saved.patronFactionId) {
+    try {
+      await seedStandardRecruitmentOffers(expected.id, saved.gmUid, saved, await loadCatalog())
+    } catch {
+      throw new Error('Progress saved. Open Company & Projects to retry loading recruitment offers.')
+    }
   }
 }
+
+export const updateCampaignProgress = (campaign, settings) => saveProgress(campaign, campaign.gmUid, null, settings)
+export const changeOrder = (campaign, uid, action) => saveProgress(campaign, uid, action)
 
 export async function listCampaignHeroes(id) {
   const snap = await getDocs(heroesRef(id))

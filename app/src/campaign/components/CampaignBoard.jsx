@@ -8,6 +8,8 @@ import { initializeBoard, updateBoard, watchBoard } from '../cloud/boardCloud.js
 import StrategicMap, { controlColor, markersAt, RESOURCE_ICON } from './StrategicMap.jsx'
 import { landRoutes, travelMarkers } from '../logic/boardGuide.js'
 import { TurnGuide, HexGuide } from './BoardGuide.jsx'
+import OrderHand from './OrderHand.jsx'
+import { changeOrder } from '../cloud/campaignCloud.js'
 import Toast from './Toast.jsx'
 import './campaignBoard.css'
 
@@ -167,7 +169,7 @@ export function Inspector({ board, selected, campaign, editable, locked = false,
   </section>
 }
 
-export default function CampaignBoard({ campaign, user, isGm }) {
+export default function CampaignBoard({ campaign, user, isGm, onNavigate, unsaved, offline }) {
   const [snapshot, setSnapshot] = useState(null)
   const [ready, setReady] = useState(false)
   const [cached, setCached] = useState(true)
@@ -178,12 +180,15 @@ export default function CampaignBoard({ campaign, user, isGm }) {
   }, e => { setError(e.message); setReady(false) }), [campaign.id])
   const board = snapshot?.state
   const editable = isGm && campaign.status !== 'completed'
-  const locked = cached || busy
+  const locked = cached || busy || offline
   const run = async fn => {
     setBusy(true); setError('')
     try { await fn() } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
+  const orders = { campaign, isGm, locked, onNavigate, unsaved,
+    onOrder: action => run(() => changeOrder(campaign, user.uid, action)) }
   return <div className="campaign-board">
+    {ready && !board && !cached && <OrderHand {...orders}/>}
     <Toast message={error} kind="bad" />
     {!ready ? <p role="status">{error || 'Loading strategic board…'}</p> : !board ? cached ? <p role="status">Waiting for the server to confirm board setup.</p>
       : isGm && campaign.status !== 'completed' ? <Setup campaign={campaign} disabled={!editable || locked} onInitialize={setup=>run(()=>initializeBoard(campaign.id,user.uid,setup))}/>
@@ -192,13 +197,13 @@ export default function CampaignBoard({ campaign, user, isGm }) {
       : <>
         {cached&&<p role="status" className="small bad">Showing cached or synchronizing board data. Editing is disabled until connected.</p>}
         {busy&&<p role="status" className="small muted">Saving board change…</p>}
-        <PublishedBoard board={board} campaign={campaign} isGm={isGm} locked={locked}
+        <PublishedBoard orders={orders} board={board} campaign={campaign} isGm={isGm} locked={locked}
           onAction={action=>run(()=>updateBoard(campaign.id,user.uid,snapshot.revision,action))}/>
       </>}
   </div>
 }
 
-export function PublishedBoard({ board, campaign, isGm, locked, onAction }) {
+export function PublishedBoard({ board, campaign, isGm, locked, onAction, orders }) {
   const [selected, setSelected] = useState('')
   const [preview, setPreview] = useState(false)
   const inspector = useRef(null)
@@ -215,7 +220,9 @@ export function PublishedBoard({ board, campaign, isGm, locked, onAction }) {
     ['PC Party',board.partyHex], ['Company Force',board.companyHex],
     ...Object.entries(board.forces).map(([f,h])=>[f+' Force',h]), ['Active Task',board.taskHex],
   ]
-  return <div className="board-layout">
+  return <>
+    {orders && <OrderHand {...orders} selected={current} onSelect={setSelected}/>}
+    <div className="board-layout">
     <section className="panel board-main" ref={map} tabIndex={-1}>
       <div className="board-title"><h2>Strategic map</h2>
         <span className="small">Party · {hexLabel(board.partyHex)}</span>
@@ -261,5 +268,6 @@ export function PublishedBoard({ board, campaign, isGm, locked, onAction }) {
           marker={marker} routes={routes} preview={range}/>
       </Inspector>
     </div>
-  </div>
+    </div>
+  </>
 }
