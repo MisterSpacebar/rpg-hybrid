@@ -1,7 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { onAuthStateChanged, signInWithPopup, signOut as fbSignOut } from 'firebase/auth'
+import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut as fbSignOut } from 'firebase/auth'
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { auth, db, googleProvider } from '../firebase.js'
+
+// Local-only shortcut: the Auth emulator has no real Google popup, so testing signs in with a fixed per-session test account instead.
+const useEmulatorRedirect = import.meta.env.VITE_USE_EMULATORS === 'true'
 
 const AuthContext = createContext(null)
 
@@ -46,6 +49,13 @@ export function AuthProvider({ children }) {
   const signIn = useCallback(async () => {
     setError(null)
     try {
+      if (useEmulatorRedirect) {
+        const name = new URLSearchParams(location.search).get('testUser') || 'tester'
+        const email = `${name}@emulator.test`
+        try { await signInWithEmailAndPassword(auth, email, 'test-password') }
+        catch { await createUserWithEmailAndPassword(auth, email, 'test-password') }
+        return
+      }
       await signInWithPopup(auth, googleProvider)
     } catch (err) {
       if (err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') {

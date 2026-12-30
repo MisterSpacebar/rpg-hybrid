@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app'
-import { GoogleAuthProvider, getAuth } from 'firebase/auth'
-import { getFirestore } from 'firebase/firestore'
+import { GoogleAuthProvider, connectAuthEmulator, getAuth } from 'firebase/auth'
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'
 
 // These values identify the project and are safe to ship in client code;
 // access is controlled by Firebase Auth and the Firestore security rules.
@@ -16,3 +16,9 @@ const app = initializeApp({
 export const auth = getAuth(app)
 export const db = getFirestore(app)
 export const googleProvider = new GoogleAuthProvider()
+
+// Local-only: `vite --mode emulator` points the client at the Firestore/Auth emulators instead of production.
+if (import.meta.env.VITE_USE_EMULATORS === 'true') {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  connectFirestoreEmulator(db, '127.0.0.1', 8080)
+}
