@@ -1,29 +1,15 @@
-import { FORMATS } from '../logic/limits.js'
-import { developOrderId } from '../logic/retraining.js'
 import { edgeKey } from '../logic/board.js'
 import { moveAction } from '../logic/boardGuide.js'
 
-const orders = [
-  ['Explore', 'Investigate one Site, conduct reconnaissance or lead an expedition.'],
-  ['Commerce', 'Earn 1 Gold per PC with commercial access, or negotiate one contract.'],
-  ['Develop', 'Start with one Minor Project plus one per PC. Trade two opportunities for one Major Project.'],
-  ['Construct', 'Build one Major or up to two Minor Improvements with rights, resources and Gold.'],
-  ['Recruit', 'Each PC may recruit or replenish one eligible formation from a lawful source.'],
-  ['Politics', 'Pursue one agreement, concession or political objective.'],
-  ['Mobilize', 'Move the Company Force and conduct one military operation.'],
-]
-
 export function TurnGuide({ campaign, isGm }) {
   if (campaign.status === 'completed') return <p className="small">Campaign complete. Select a hex to review its final state.</p>
-  const elapsed = FORMATS[campaign.format].slice(0,campaign.act-1).reduce((sum,n)=>sum+n,0) + campaign.turn-1
-  const season = ['Spring','Summer','Autumn','Winter'][elapsed%4]
   return <details className="board-reference">
-    <summary>{isGm ? 'GM turn guide' : 'Player turn guide'} · {season}, Year {1+Math.floor(elapsed/4)}</summary>
+    <summary>{isGm ? 'GM turn guide' : 'Player turn guide'}</summary>
     {isGm ? <ol>
       <li>Reveal Tasks and opportunities. Have the Council Influence holder choose the Stake. Select its target and use <strong>Set Task here</strong>.</li>
       <li>Commit one Maneuver per NPC faction. Ask the players for one Order and objective. Check the route, passage rights and opposition.</li>
       <li>Resolve the mission, award one Act marker and apply NPC actions. Record movement, Sites and political changes separately.</li>
-      <li>Record Gold in Company &amp; Projects and bonus XP in GM Controls. Complete the Turn after upkeep and pass Council Influence.</li>
+      <li>Record Gold in Company &amp; Projects and bonus XP in GM Controls. Complete the Turn on the board after upkeep and pass Council Influence.</li>
     </ol> : <ol>
       <li>Use <strong>Find Party</strong> to locate your group. Select a hex to check its Sites, resources and controller.</li>
       <li>Review the Stake and agree on one unused Order and objective together. Use <strong>Travel range</strong> to propose a route to the GM.</li>
@@ -31,10 +17,9 @@ export function TurnGuide({ campaign, isGm }) {
       <li>Resolve the operation together. The GM updates positions, rewards and the Turn for everyone.</li>
     </ol>}
     <h3>Company Orders</h3>
-    <p>Track used Orders at the table. Each can be played once per Year and refreshes in Spring. The first Order of the Year gains Supremacy, as does any Order higher than all previous ones that Year.</p>
+    <p>Select a card above the map to see its action and bonus. Each can be played once per Year and refreshes in Spring. The first Order of the Year gains Supremacy, as does any Order higher than all previous ones that Year.</p>
     {campaign.act===1 && <p>Act I uses the adventuring party. Military and construction options require their usual rights. The Company Force arrives in Act II.</p>}
-    {campaign.activeDevelopOrder === developOrderId(campaign) && <p>Develop is open this Turn. See Company &amp; Projects for retraining.</p>}
-    <ol>{orders.map(([name,action])=><li key={name}><strong>{name}</strong> — {name==='Mobilize' && campaign.act===1 ? 'Requires the Company Force in Act II.' : action}</li>)}</ol>
+    <p>Record rewards and discounts manually, except for automatic Turn and Act XP and the displayed Retraining price.</p>
   </details>
 }
 

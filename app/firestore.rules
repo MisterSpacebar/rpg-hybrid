@@ -108,6 +108,25 @@ service cloud.firestore {
           && l.purchaseId == pId && l.actorUid == request.auth.uid
           && l.delta == -p.price && l.balanceAfter == p.balanceAfter;
       }
+      // One shared suggestion. A PC cannot spend an Order, change the phase,
+      // move a marker, award XP or open Develop through this write.
+      function validOrderProposal() {
+        let p = request.resource.data.get('orderProposal', null);
+        return member() && request.auth.uid != resource.data.gmUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['orderProposal', 'updatedAt'])
+          && resource.data.status == 'active'
+          && resource.data.get('orderPhase', 'preparation') == 'preparation'
+          && request.resource.data.updatedAt == request.time
+          && p is map
+          && p.keys().hasOnly(['uid', 'act', 'turn', 'revision', 'number', 'objective', 'target'])
+          && p.uid == request.auth.uid && p.act == resource.data.act && p.turn == resource.data.turn
+          && p.number is int && p.number >= 1 && p.number <= 7
+          && p.revision is int && p.revision == (resource.data.get('orderProposal', null) == null
+            ? 1 : resource.data.orderProposal.revision + 1)
+          && p.objective is string && p.objective.size() <= 160
+          && (p.target == null || (p.target is string && p.target.matches('[CN][1-6]-[HAB]')
+            && p.target in get(/databases/$(database)/documents/campaigns/$(campaignId)/board/state).data.state.hexes));
+      }
       allow update: if (gm()
         && request.resource.data.gmUid == resource.data.gmUid
         && request.resource.data.memberUids is list
@@ -121,7 +140,7 @@ service cloud.firestore {
         && request.resource.data.turn is int && request.resource.data.turn >= 1
         && request.resource.data.format == resource.data.format
         && (request.resource.data.patronFactionId == null || request.resource.data.patronFactionId is string))
-        || validMemberPurchase();
+        || validOrderProposal() || validMemberPurchase();
       allow delete: if gm();
 
       match /joinRequests/{uid} {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
 import { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore'
+import { orderPatch } from '../src/campaign/logic/companyOrders.js'
 import { createBoard, defaultLayout, applyBoardAction } from '../src/campaign/logic/board.js'
 
 const env = await initializeTestEnvironment({
@@ -39,11 +40,46 @@ try {
   await assertFails(write(gm,{...next,tiles:next.tiles.map((t,i)=>i===0?{...t,q:20}:t)},2))
   await assertSucceeds(write(gm,next,2))
   assert.equal((await getDoc(ref(pc))).data().state.partyHex,'N1-H')
+  // A suggestion shares intent only. Limit all other campaign fields to the GM.
+  const shared = doc(pc, path)
+  const initial = (await getDoc(shared)).data()
+  const suggestion = { number:3, objective:'Retrain', target:'C1-H' }
+  const { orderProposal } = orderPatch(initial,'pc',{type:'propose', ...suggestion},next)
+  const propose = (patch={}, extra={}) => updateDoc(shared, {
+    orderProposal:{...orderProposal, ...patch}, updatedAt:serverTimestamp(), ...extra,
+  })
+  await assertFails(propose({uid:'gm'}))
+  await assertFails(propose({number:8}))
+  await assertFails(propose({target:'C4-H'}))
+  await assertFails(propose({turn:2}))
+  await assertFails(propose({objective:'x'.repeat(161)}))
+  await assertFails(propose({}, {xpTotal:10}))
+  await assertFails(propose({}, {orderHistory:[], activeDevelopOrder:'act-1-turn-1'}))
+  await assertFails(updateDoc(doc(other,path),{orderProposal, updatedAt:serverTimestamp()}))
+  await assertSucceeds(propose())
+  await assertFails(propose())
+  await assertSucceeds(propose({revision:2, target:null}))
+  const commit = orderPatch(initial,'gm',{type:'commit', ...suggestion},next)
+  await assertFails(updateDoc(shared,commit))
+  await assertSucceeds(updateDoc(doc(gm,path),commit))
+  await assertFails(propose())
+  const operation = (await getDoc(shared)).data()
+  assert.equal(operation.activeDevelopOrder,'act-1-turn-1')
+  const resolve = orderPatch(operation,'gm',{type:'resolve'})
+  await assertSucceeds(updateDoc(doc(gm,path),resolve))
+  await assertFails(propose())
+  const finish = orderPatch({...operation,...resolve},'gm',{type:'finish'})
+  await assertFails(updateDoc(shared,finish))
+  await assertSucceeds(updateDoc(doc(gm,path),finish))
+  assert.equal((await getDoc(shared)).data().xpTotal,5)
+  await assertFails(propose())
+  await assertSucceeds(propose({turn:2,number:2}))
   await assertFails(deleteDoc(ref(pc)))
   await assertFails(deleteDoc(ref(other)))
   await assertSucceeds(updateDoc(doc(gm,path),{status:'completed'}))
+  await assertFails(propose({turn:2,number:2,revision:2}))
   await assertFails(write(gm,state,3))
   await assertSucceeds(getDoc(ref(pc)))
   await assertSucceeds(deleteDoc(ref(gm)))
-  console.log('PASS Firestore strategic board: member reads; GM-only changes; version, immutable setup, and completed-campaign checks')
+  console.log('PASS Firestore strategic board: PC proposals; GM-only commits, advancement and map changes; version, immutable setup, and completed-campaign checks')
 } finally { await env.cleanup() }

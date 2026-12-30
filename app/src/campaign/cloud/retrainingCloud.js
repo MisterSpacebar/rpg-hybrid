@@ -3,6 +3,7 @@ import {
 } from 'firebase/firestore'
 import { db } from '../../firebase.js'
 import { developOrderId, RETRAINING_GOLD, checkRetraining, replacedTalents } from '../logic/retraining.js'
+import { retrainingPrice } from '../logic/companyOrders.js'
 import { derive } from '../../character/engine.js'
 import { sameTalent } from '../logic/talentCommitment.js'
 
@@ -16,19 +17,6 @@ export const retrainingRequestId = (uid, orderId) => `retrain-${uid}-${orderId}`
 export const watchRetrainingRequests = (id, cb, fail) =>
   onSnapshot(collection(db, 'campaigns', id, 'retrainingRequests'),
     (snap) => cb(snap.docs.map((x) => ({ id: x.id, ...x.data() }))), fail)
-
-export async function openDevelopOrder(id, gmUid) {
-  await runTransaction(db, async (tx) => {
-    const ref = campaignRef(id)
-    const snap = await tx.get(ref)
-    if (!snap.exists() || snap.data().gmUid !== gmUid) throw new Error('GM permission required')
-    const campaign = snap.data()
-    if (campaign.status === 'completed') throw new Error('Campaign already completed')
-    const order = developOrderId(campaign)
-    if (campaign.retrainOrderUsed === order) throw new Error('The Retraining opportunity was already used this Turn')
-    tx.update(ref, { activeDevelopOrder: order, updatedAt: serverTimestamp() })
-  })
-}
 
 export async function submitRetraining(id, uid, data, tier, index, newTalent) {
   const orderRef = campaignRef(id)
@@ -76,16 +64,18 @@ export async function resolveRetraining(id, requestId, gmUid, data, approve) {
     if (campaign.activeDevelopOrder !== req.orderId ||
         developOrderId(campaign) !== req.orderId ||
         campaign.retrainOrderUsed === req.orderId) throw new Error('This Develop Order is no longer available')
-    if ((campaign.goldBalance ?? 0) < RETRAINING_GOLD) throw new Error('The Company treasury needs 2 Gold')
+    const price = retrainingPrice(campaign)
+    if ((campaign.goldBalance ?? 0) < price) throw new Error(`The Company treasury needs ${price} Gold`)
     const sheet = heroSnap.data().sheet
     const result = checkRetraining(sheet, data, req.tier, req.index, req.newTalent, (candidate) => derive(candidate, data))
     if (!result.ok) throw new Error(result.error)
-    const gold = campaign.goldBalance - RETRAINING_GOLD
+    const gold = campaign.goldBalance - price
     tx.update(company, {
       goldBalance: gold, retrainOrderUsed: req.orderId, updatedAt: serverTimestamp(),
+      retrainDiscountOrder: price < RETRAINING_GOLD ? req.orderId : null,
     })
     tx.set(ledger, {
-      delta: -RETRAINING_GOLD, balanceAfter: gold,
+      delta: -price, balanceAfter: gold,
       actorUid: gmUid, reason: `Develop Talent Retraining: ${req.ownerUid}`,
       kind: 'retraining', retrainingId: requestId, createdAt: serverTimestamp(),
     })
@@ -93,7 +83,7 @@ export async function resolveRetraining(id, requestId, gmUid, data, approve) {
       status: 'approved', resolvedBy: gmUid, resolvedAt: serverTimestamp(),
       proposedTalents: result.candidate.talents,
       originalTalents: sheet.talents,
-      paid: RETRAINING_GOLD,
+      paid: price,
     })
   })
 }

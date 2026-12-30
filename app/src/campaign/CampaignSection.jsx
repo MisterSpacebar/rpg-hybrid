@@ -21,7 +21,7 @@ import {
 } from './cloud/campaignCloud.js'
 import { LOCKED_CHOICES, validateCampaignSheet } from './logic/equipment.js'
 import { developOrderId } from './logic/retraining.js'
-import { advanceTurn, baseXp, bonusXp } from './logic/limits.js'
+import { baseXp, bonusXp } from './logic/limits.js'
 import { acceptSnapshot, discardDraft, editDraft } from './logic/sync.js'
 
 const errorMessage = (e) => e?.message || 'Something went wrong. Please try again.'
@@ -265,9 +265,10 @@ function Workspace({ id, user }) {
     {tab === 'overview' && <div className="panel-grid">
       <section className="panel"><h2>Campaign progress</h2><p>Shared earned XP: <strong>{campaign.xpTotal}</strong></p><p>Active players: {campaign.memberUids.length - 1}</p><p className="muted small">Each completed turn grants 5 XP; additional exploration, Act and pivotal objective awards follow the campaign rules.</p></section>
       <section className="panel"><h2>Party roster</h2><ul className="plain-list">{heroes.map((h) => <li key={h.id}><strong>{h.sheet.name}</strong> · {h.sheet.classId} <span className="muted small">({h.id === user.uid ? 'You' : h.id.slice(0, 7)})</span></li>)}</ul>{!heroes.length && <p className="muted">Players can create their campaign characters in My Character.</p>}</section>
-      <section className="panel"><h2>Company resources</h2><p>{inventory.filter((x) => x.kind === 'unit').length} owned formations · {inventory.filter((x) => x.kind === 'equipment').length} equipment items</p><p className="muted small"><strong>{campaign.goldBalance ?? 0} Company Gold</strong> · Gold purchases, crafting proposals and recruitment are managed under Company & Projects. The Strategic Board records territorial and exploration state; political Stakes remain a future milestone.</p></section>
+      <section className="panel"><h2>Company resources</h2><p>{inventory.filter((x) => x.kind === 'unit').length} owned formations · {inventory.filter((x) => x.kind === 'equipment').length} equipment items</p><p className="muted small"><strong>{campaign.goldBalance ?? 0} Company Gold</strong> · Gold purchases, crafting proposals and recruitment are managed under Company & Projects. Use the Strategic Board for Company Orders, travel and turn progression. Resolve political Stakes at the table.</p></section>
     </div>}
-    {tab === 'board' && <CampaignBoard campaign={campaign} user={user} isGm={isGm} />}
+    {tab === 'board' && <CampaignBoard campaign={campaign} user={user} isGm={isGm} onNavigate={tab => tab === 'develop' ? requestRetraining(1, 0) : setTab(tab)}
+      unsaved={progressDraft.dirty || progressDraft.conflict} offline={connection.fromCache || connection.hasPendingWrites} />}
     {tab === 'character' && <div>
       <div className="save-bar">
         <div className="save-id"><strong>{sheet.name}</strong>
@@ -302,9 +303,8 @@ function Workspace({ id, user }) {
     {tab === 'gm' && isGm && <div className="panel-grid">
       <section className="panel"><h2>Progression</h2><p className="muted small">XP follows the campaign position: 5 XP per completed Turn and 5 XP on beginning Acts II, III and IV. Add exploration and Pivotal Objective XP below. Progress only moves forward.</p>
         <p>Earned XP: <strong>{campaign.xpTotal}</strong> <span className="muted small">({baseXp(campaign.format, campaign.act, campaign.turn)} from progression + {bonusXp(campaign)} bonus)</span></p>
-        <button className="primary" disabled={working || progressDraft?.conflict || campaign.status === 'completed' || (campaign.act === 1 && campaign.turn >= actMax && !progress.patronFactionId)} onClick={() => run(() => updateCampaignProgress(campaign, { ...advanceTurn(campaign), patronFactionId: progress.patronFactionId }))}>
-          {campaign.status === 'completed' ? 'Campaign complete' : campaign.act === 4 && campaign.turn >= actMax ? 'Complete final Turn (+5 XP)' : campaign.turn >= actMax ? `Complete Turn (+5 XP) and begin Act ${campaign.act + 1} (+5 XP)` : 'Complete Turn (+5 XP)'}
-        </button>
+        <button onClick={() => setTab('board')}>{campaign.status === 'completed' ? 'Review Order history' : 'Manage Orders and complete Turns on the Strategic Board'}</button>
+        {progressDraft.dirty && !progressDraft.conflict && <button onClick={() => setProgressDraft(discardDraft)}>Discard edits</button>}
         {progressDraft?.conflict && <div role="status" className="bad small">Campaign settings changed elsewhere while you were editing. Your inputs were preserved. <button onClick={() => setProgressDraft(discardDraft)}>Load current settings</button></div>}
         <form className="campaign-form" onSubmit={(e) => { e.preventDefault(); run(() => updateCampaignProgress(campaign, { bonusXp: progress.bonusXp, patronFactionId: progress.patronFactionId })) }}>
           <label className="field">Bonus XP (exploration Sites and Pivotal Objectives, 5 each)<input type="number" min={0} step={5} value={progress.bonusXp} onChange={(e) => updateProgress({ bonusXp: Number(e.target.value) })} /></label>
